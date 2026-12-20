@@ -23,10 +23,7 @@ Ubx exposes a real MCP server so an assistant can call commands like
 ```
 
 Started like that, every tool is read-only against your ledger and live
-infrastructure. A separate group of tools helps an assistant author a
-blueprint, a reusable pattern, not a live resource; see
-[AI-Assisted Blueprint Authoring](/concepts/mcp-blueprint-tools) for
-what those cover.
+infrastructure.
 
 Start it with `--serve <stack-root>` and the assistant can also propose
 changes to that stack, with `plan`, and apply them, with `apply`. But
@@ -72,6 +69,5 @@ carrying a record of what you were shown when you said yes.
 
 ## See also
 
-- [AI-Assisted Blueprint Authoring](/concepts/mcp-blueprint-tools)
 - [`ubx mcp`](/cli-reference/mcp)
 - [`ubx verify`](/cli-reference/verify)

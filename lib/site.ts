@@ -59,7 +59,7 @@ export const SECTIONS: Section[] = [
     slug: "tutorial",
     label: "Tutorial",
     description:
-      "End-to-end walkthroughs against real providers, from a first resource to promotion across environments and blueprints.",
+      "End-to-end walkthroughs against real providers, from a first resource to promotion across environments.",
     ready: true,
   },
   {

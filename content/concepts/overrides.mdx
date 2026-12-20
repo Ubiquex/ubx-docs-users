@@ -1,0 +1,68 @@
+---
+title: "Overriding Resolved Configuration"
+description: "Pin an attribute on one of a stack's own resources by address, without rewriting the code that declares it."
+---
+
+An override sets one or more attributes on a resource your program
+declares, by the resource's address rather than by editing the code
+that builds it. The common reason to write one is drift you decided to
+keep: someone changed a value in the console, you adopted it, and the
+program has to say the same thing or the next plan moves it back.
+
+## How it works
+
+`override(address, {field: value, ...})`, called from the SDK, names a
+resource by its full `<stack>.<type>.<name>` address and gives the
+attributes to set:
+
+```go
+sdk.Override("payments.aws_sqs_queue.pipeline-events",
+	map[string]any{"message_retention_seconds": 1209600})
+```
+
+The TypeScript and Python runtimes spell it `override`, with the same
+two arguments.
+
+`ubx plan`, `ubx resolve` and `ubx promote` merge every override into
+its target resource's configuration before resolving. The value then
+goes through the same resolution as any other configuration value, and
+the proposal records the merged result.
+
+The keys are top-level wire attribute names, the provider's own names
+such as `message_retention_seconds`, not the field names of the SDK's
+generated types. Each one replaces that attribute's whole value; nothing
+is deep-merged, so overriding one key of a nested object means supplying
+the complete new object.
+
+## What it can target
+
+An override can only target a resource the same program declares, in
+the same stack. Anything else is refused by name, never ignored:
+
+- an address in another stack is refused, naming both stacks;
+- an address with no matching resource in the program is refused, even
+  if the ledger already holds that address from an earlier ship;
+- a string that is not a valid address is refused.
+
+So an override is not a live patch on whatever the ledger holds. It
+travels with the program, and the next time the program runs, in a
+fresh environment, a rebuild or a sibling stack, the value is in place
+from the start.
+
+Changing the resource's own configuration in the program has the same
+effect. An override is the form that can be generated mechanically,
+because it names the resource by address and the attribute by its wire
+name, and needs no knowledge of how the program builds the resource.
+
+## Generating overrides from real drift
+
+`ubx render --sync-overrides` walks a stack's actual drift and generates
+the override statement for every drifted resource, mechanically, with
+zero AI, in the stack's own SDK language. See
+[`ubx render`](/cli-reference/render) for the flags, including
+`--from-drift` for a single address.
+
+## See also
+
+- [`ubx render`](/cli-reference/render)
+- [Drift, Adoption & Revert](/concepts/drift)
