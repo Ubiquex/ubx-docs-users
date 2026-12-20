@@ -28,7 +28,7 @@ const jetbrainsMono = JetBrains_Mono({
 
 export const metadata: Metadata = {
   title: "ubx docs",
-  description: "User documentation for ubx: concepts, guides, CLI reference, tutorials and blueprints.",
+  description: "User documentation for ubx: concepts, guides, CLI reference and tutorials.",
 };
 
 // The theme script and the Footer both used to live here, copied

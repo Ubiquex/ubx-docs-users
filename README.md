@@ -1,7 +1,7 @@
 # ubx-docs-users
 
-User-facing documentation for ubx: concepts, guides, CLI reference,
-tutorials and blueprints. Deployed to docs.ubiquex.io.
+User-facing documentation for ubx: concepts, guides, CLI reference and
+tutorials. Deployed to docs.ubiquex.io.
 
 Next.js, static export, matching `ubx-docs-providers`' theme exactly
 (same Material conventions, same Persian green, same grey scale in both

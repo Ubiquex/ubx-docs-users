@@ -115,50 +115,44 @@ pin chain (2 hops):
 
 A `change` or `drift_revert` proposal's full ship history renders too,
 every attempt, sealed or not, so a resource created via a crash-and-retry
-run shows its complete real story, not just the accepted decision. A
-blueprint-created resource's provenance line names the blueprint and its
-content hash, and notes honestly that only the calling stack's own
-acceptance is a real signature today, a blueprint's own authorship has
-no separate signing ceremony yet.
+run shows its complete real story, not just the accepted decision.
 
-### Which blueprint, and what asked for it
+### Records of a blueprint call
 
-The content hash says which bytes produced a resource. A second line says
-what asked for them, which is usually the question you actually have:
+Blueprints were removed from `ubx`, but a ledger written before then
+still holds what each blueprint call recorded, and `ubx why` shows it as
+recorded:
 
 ```console
 $ ubx why payments.aws_sqs_queue.notifications
     + aws_sqs_queue.notifications create
       source: blueprint ci-platform:sha256:9f2a1c7b4e8d…
         declared as git+https://github.com/ubiquex/bps.git#ref=v2.1.0&path=ci
+        called with retention_days = "30"
+        (recorded by a blueprint call before blueprints were removed in ADR 0008: the change was signed by its proposal's acceptance; the blueprint itself was never signed, and ubx can no longer fetch it to check this hash)
 ```
 
-A blueprint your stack declares shows `declared as`, followed by the
-declaration exactly as written in your `blueprints` table. A call that
-names its source inline has no table entry, so it reads differently:
+The content hash names the blueprint bytes the call expanded at the
+time. `declared as` is the declaration as it was written in the stack's
+config then, and a call that named its source inline reads `called
+directly:` instead. Arguments the call was made with follow, with any
+argument to a sensitive parameter listed by name and its value withheld.
 
-```console
-      source: blueprint ci-platform:sha256:aaaabbbbcccc…
-        called directly: ./blueprints/ci-platform
-```
+The closing line is what such a record amounts to now. The resource was
+signed by the acceptance of the proposal that carried it, which `ubx why`
+shows on its own line. The blueprint itself was never a ledger entry and
+never signed, and `ubx` can no longer fetch it, so the hash is a record
+of what was used rather than something `ubx` can check again.
 
-Where a declaration does not itself spell out the git ref or the
-subdirectory, they are shown alongside it (`at v2.1.0, path ci`). Where
-the declaration already contains them, they are not repeated.
-
-Proposals resolved by an older `ubx` say so explicitly:
+A record from before declarations were recorded says so:
 
 ```console
         (no declaration recorded -- resolved before ubx recorded one)
 ```
 
-That line means the record predates this feature, not that the resource
-had no declaration. Existing ledgers are unaffected and keep verifying;
-new proposals record it from now on.
-
-Because it is recorded in the ledger, this answer survives a
-`blueprints.lock` that has since moved on, and it works on a ledger
-inspected without the repository it came from.
+These records still read and verify. `ubx` no longer writes new ones: a
+program that still calls `push_blueprint_source` is refused when it is
+evaluated.
 
 The pin chain section renders only when the proposal itself recorded a
 real cross-stack pin, silent otherwise, and only ever adds information,

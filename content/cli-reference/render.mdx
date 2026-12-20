@@ -1,13 +1,13 @@
 ---
 title: "ubx render"
-description: "Generate blueprint override statements from real drift, in the calling stack's own SDK language."
+description: "Generate override statements from real drift, in the stack's own SDK language."
 ---
 
 `ubx render` generates override statements directly from live drift,
 mechanically, with zero AI. For one drifted resource (`--from-drift`)
 or every drifted resource in a stack (`--sync-overrides`), it writes the
 override that would pin the resource's current, drifted values, in the
-calling stack's own SDK language. It never writes to the ledger.
+stack's own SDK language. It never writes to the ledger.
 
 It used to also project a stack's current state as a D2 diagram or,
 with `--md`, a markdown document. Those outputs, and `--md`, `--out`
@@ -76,11 +76,11 @@ ubx render --stack payments --from-drift payments.aws_sqs_queue.pipeline-events
 
 One of `--from-drift` or `--sync-overrides` is required. Both are
 entirely mechanical: they read the same real drift comparison
-`ubx status --drift` already computes and template it into the calling
-stack's own SDK language, auto-detected, never guessed.
+`ubx status --drift` already computes and template it into the stack's
+own SDK language, auto-detected, never guessed.
 
 ## See also
 
-- [Blueprint Overrides](/concepts/blueprint-overrides)
+- [Overriding Resolved Configuration](/concepts/overrides)
 - [Drift, Adoption & Revert](/concepts/drift)
 - [`ubx status`](/cli-reference/status)
