@@ -8,16 +8,23 @@ Protocol over stdio so an AI assistant can ask real questions about your
 infrastructure directly in conversation, without you first translating
 "who changed this bucket" into the right CLI flags yourself.
 
-Nine tools are exposed, in two groups. Four are read-only against your
-ledger and live infrastructure, `why`, `status`, `history`, `scan`, each
-producing the exact same JSON shape the equivalent `--json` CLI flag
-already does.
+It offers eight tools. Six of them read:
 
-Five more work on the stacks you start the server to serve with
-`--serve`: `stacks`, `state` and `schema` read them, `plan` proposes a
-change, and `apply` applies one **a human has already approved**. There
-is no tool that approves. Approval happens on a page `ubx mcp` serves on
-your own machine, which no tool can reach.
+- `stacks` lists the stacks the server serves, and every live resource
+  address in each.
+- `state` reports what a stack holds now, from its ledger. Given an
+  address, it returns that resource's full recorded state.
+- `schema` describes the resource types a stack's providers accept.
+- `why` says whether a resource, an attribute or a proposal is what
+  someone approved, and who, with the records behind the answer and what
+  each one changed.
+- `history` lists what has happened in a stack, newest first.
+- `scan` reads live infrastructure and compares it with the ledger.
+
+The other two change a stack: `plan` proposes a change, and `apply`
+applies one **a human has already approved**. There is no tool that
+approves. Approval happens on a page `ubx mcp` serves on your own
+machine, which no tool can reach.
 
 ## Usage
 
@@ -37,7 +44,10 @@ Connecting a client (e.g. Claude Code's own MCP config):
 }
 ```
 
-Serving a stack, so an assistant can propose changes to it:
+Started like that, it serves the stack whose root is its working
+directory. If that directory is not a stack root, the server exits and
+says so. To name the stack yourself, wherever the client starts the
+server, use `--serve`:
 
 ```json
 {
@@ -54,36 +64,93 @@ clients show in their MCP log:
 ubx mcp: approval page at http://127.0.0.1:61540, serving payments
 ```
 
-Once connected, an assistant can call `ubx_why`, `ubx_status`,
-`ubx_history`, or `ubx_scan` directly, the same real ledger data
-`ubx why`/`ubx status`/`ubx history`/`ubx scan` would show from your own
-terminal.
+Once connected, an assistant reads the same ledger and the same live
+infrastructure your own `ubx` commands do.
 
 ## Now versus what happened
 
-`ubx_status` and `ubx_history` answer two different questions and it is
-worth knowing which you are asking for.
+`state` and `history` answer two different questions and it is worth
+knowing which you are asking for.
 
-`ubx_status` reports what your stack tracks **right now**. A resource
-you created and later destroyed is not in it, because it no longer
-exists. That is correct, and it means zero resources does not mean an
-empty ledger: the proposals that created and destroyed it are still
-there permanently.
+`state` reports what your stack holds **right now**. A resource you
+created and later destroyed is not in it, because it no longer exists.
+That is correct, and it means zero resources does not mean an empty
+ledger: the proposals that created and destroyed it are still there
+permanently.
 
-`ubx_history` reports **what has happened**: every proposal in the
-ledger, newest first, including the ones for resources that are now
-gone. Each entry carries a proposal ID that `ubx_why` takes directly, so
-an assistant can list what happened and then ask for the full detail of
-any one decision.
+`history` reports **what has happened**: every proposal in the stack,
+newest first, including the ones for resources that are now gone. Each
+entry carries a proposal ID that `why` takes directly, so an assistant
+can list what happened and then ask about any one change: who approved
+it, whether that still checks out, and what it changed, with the values
+before and after.
 
-`ubx_status`'s own response includes `proposals_total` for this reason,
-so an empty result is never ambiguous: zero resources with a nonzero
+`state`'s own response includes `proposals_total` for this reason, so an
+empty result is never ambiguous: zero resources with a nonzero
 `proposals_total` means the stack has history worth reading, not that
 nothing was ever here.
 
-`ubx_history` returns 50 proposals by default (500 maximum), newest
-first, and always reports `total` and `truncated` so a shortened list is
-never mistaken for the whole story.
+`history` returns 50 proposals by default (500 maximum). It always
+reports `total` and `truncated`, so a shortened list is never mistaken
+for the whole story, and `before` gets the page after it.
+
+## What a past change did
+
+Each record `why` returns has a `changes` list: per resource, whether the
+proposal creates, modifies or destroys it, and each attribute's value
+before and after. Values a later change replaced are there too:
+
+```json
+"applied": { "outcome": "applied", "finished_at": "2026-12-25T13:00:29Z", "attempts": 1 },
+"changes": [
+  {
+    "address": "payments.fake_widget.renamed",
+    "op": "modify",
+    "outcome": "applied",
+    "attributes": [
+      { "path": "name", "before": "renamed-widget", "after": "new-name" }
+    ]
+  }
+],
+"other_resources": 0
+```
+
+Asked about an address, `why` gives that resource's changes only, and
+`other_resources` counts the others the proposal changed. Asked about a
+proposal ID, it gives all of them.
+
+`op` is what was approved, and `outcome` is what became of it. `applied`
+means it happened and `not_applied` that nobody has applied it. `failed`
+and the states an interrupted apply leaves come from the apply record. An
+adoption, or drift you adopted, is `recorded`: the infrastructure was
+already that way.
+
+A create that has not been applied is not listed under its address yet.
+Ask for it by proposal ID.
+
+Long answers are cut, and say what is missing. A change whose values do
+not fit has `attributes_omitted` in their place, and an address with a
+long history lists the IDs of its older records in `records_omitted`. The
+assistant gets either by asking `why` for that proposal ID with the
+resource's `address`.
+
+## Comparing with live infrastructure
+
+`state` reads the ledger only, so it cannot say whether anything has
+drifted. `scan` can. It reads every live resource in the stack, or one,
+and reports each as:
+
+- `clean`: live state matches the ledger.
+- `drifted`: it does not. The answer has the difference, and who made
+  the change if the cloud's audit log says.
+- `not_found`: the provider has nothing for the lookup the ledger
+  recorded.
+- `unmanaged`: it is there, and the ledger does not hold it.
+- `unreadable`: it could not be read, with the reason.
+
+`scan` proposes nothing and adds nothing to the ledger. It does create
+the ledger's salt if the stack has none. To record or revert drift, run
+[`ubx scan`](/cli-reference/scan) yourself.
 
 ## Proposing and applying a change
 
@@ -91,9 +158,7 @@ This is the one way an assistant changes infrastructure through ubx, and
 it always passes through you.
 
 1. **`stacks`, `state`, `schema`.** The assistant reads what the stack
-   holds and what its provider accepts. These see only stacks named with
-   `--serve`, by name. A stack the server was not started with does not
-   exist as far as they are concerned.
+   holds and what its provider accepts.
 2. **`plan`.** The assistant proposes the change. Nothing is changed. It
    gets back a hash and a link for you:
 
@@ -104,7 +169,7 @@ it always passes through you.
      "proposal_hash": "8eb618522e4e5a635430933cab8427a06b6924555a7ca6f2d7d8189faca2d56d",
      "approval_url": "http://127.0.0.1:61540/approve/payments/8eb618522e4e5a635430933cab8427a06b6924555a7ca6f2d7d8189faca2d56d",
      "blast_radius": { "creates": 1, "modifies": 0, "destroys": 0 },
-     "next": "Nothing has been changed. Ask the human to open http://127.0.0.1:61540/approve/payments/8eb618522e4e5a635430933cab8427a06b6924555a7ca6f2d7d8189faca2d56d in a browser on the machine running ubx, read the change, and approve it there if it is right. You cannot approve it yourself. When they say they have, call apply with stack payments and this proposal_hash.",
+     "next": "The plan was saved as a file in the stack's .ubx/plans/. No infrastructure has been changed and nothing has been approved. Ask the human to open http://127.0.0.1:61540/approve/payments/8eb618522e4e5a635430933cab8427a06b6924555a7ca6f2d7d8189faca2d56d in a browser on the machine running ubx, read the change, and approve it there if it is right. You cannot approve it yourself. When they say they have, call apply with stack payments and this proposal_hash.",
      "render": "ubx-render proposal/v1\n\nproposal        8eb618522e4e..."
    }
    ```
@@ -156,50 +221,44 @@ environment where that is not a concern.
 ## Flags
 
 <ResponseField name="--serve" type="string">
-  A stack root (a directory holding `.ubx/`, whose `.ubx/config` sets `stack`) that `stacks`, `state`, `schema`, `plan` and `apply` may see. Repeatable. Nothing outside these is visible to them. Without it those five report that nothing is served, and no approval page starts.
+  A stack root (a directory holding `.ubx/`, whose `.ubx/config` sets `stack`) for the server to serve. Repeatable. Nothing outside the served stacks is visible to any tool. Without it, the server serves the stack whose root is its working directory, and exits if that is not a stack root.
 </ResponseField>
 
 <ResponseField name="--approval-listen" type="string" default="127.0.0.1:0">
   Where the approval page listens. Must be a loopback IP. Port `0` picks a free port, printed to stderr at startup.
 </ResponseField>
 
-The older tools take the stack to run against as a tool input,
-`ledger_dir`, not as a server-level setting, see below.
-
 ## Which stack a call runs against
 
-`stacks`, `state`, `schema`, `plan` and `apply` run against served
-stacks only, named by `stack`. Every other tool that opens a ledger
-takes an optional `ledger_dir`. It names
-a stack root: the directory holding that stack's `.ubx/` and, once
+Every call names a served stack by its stack name, the way `stacks`
+lists it. No tool takes a path, and a stack the server was not started
+to serve is refused, with the names of the ones it does serve.
+
+A stack root is the directory holding that stack's `.ubx/` and, once
 anything has been accepted, its `ledger/`. That one directory supplies
-both the ledger the call reads and the `.ubx/config` it runs under, so
-a question about one stack never picks up another stack's provider
-settings or ledger store.
+both the ledger a call reads and the `.ubx/config` it runs under, so a
+question about one stack never picks up another stack's provider
+settings or ledger store. The provider comes from there too: no call can
+name one.
 
-Leave `ledger_dir` out and the stack root is the server process's own
-working directory, exactly like every other `ubx` command. Point your
-MCP client's working directory at a real ledger checkout and an
-assistant gets the same defaults a human sitting there would, without
-naming a path at all.
+Three things you may run into when you start the server, all deliberate:
 
-Two things an assistant will run into, both deliberate:
+- **A path that is not a stack root is refused**, and the server exits
+  with an error naming the path. It is not reported as a stack that
+  happens to track nothing. A directory `ubx init` has run in is a stack
+  root even before you have shipped anything, and correctly reports zero
+  resources. Its `.ubx/config` has to set `stack`.
+- **A leading `~/` in `--serve` is expanded** against the home directory
+  of whoever the server runs as, because there is no shell in front of
+  an MCP client's config to expand it. `~someone-else/` is refused
+  rather than guessed at.
+- **A ledger several stacks share is refused.** The server serves a
+  stack only from a ledger that holds that stack and no other. The rest
+  of the `ubx` CLI still works on a shared one.
 
-- **A path that is not a stack root is refused**, with an error naming
-  the path it tried. It is not reported as a stack that happens to
-  track nothing. A directory `ubx init` has run in is a stack root even
-  before you have shipped anything, and correctly reports zero
-  resources.
-- **A leading `~/` is expanded** against the home directory of whoever
-  the server runs as. An assistant writes `~/stacks/payments` because
-  that is how you would write it, and there is no shell in front of an
-  MCP call to expand it. `~someone-else/` is refused rather than
-  guessed at.
-
-If your MCP client launches the server somewhere unexpected, that
-refusal is what you will see, and the error names the directory it
-used. That is the fix: set the client's working directory, or have the
-assistant pass `ledger_dir` explicitly.
+If your MCP client launches the server somewhere unexpected, the first
+of those is what you will see. Set the client's working directory, or
+name the stack root with `--serve`.
 
 ## Notes
 
@@ -207,10 +266,16 @@ assistant pass `ledger_dir` explicitly.
 excluded, and no tool approves a proposal. Accepting a proposal is a
 recorded human decision, never something an assistant does on your
 behalf mid-conversation. `apply` ships only what
-the ledger already shows you approved. A sensitive attribute is never returned as real
-material through any of the three ledger tools, only its salted
-fingerprint, the same redaction every other surface in this project
-already applies.
+the ledger already shows you approved. `scan` returns a sensitive
+attribute only as its salted fingerprint, never as real material, which
+is also how ubx records one in the ledger the other tools read. A value
+recorded before the provider marked its attribute sensitive is in the
+ledger as it was, and `state` and `why` return it that way.
+
+`ubx_why`, `ubx_status`, `ubx_history` and `ubx_scan` were removed. Use
+`why`, `state`, `history` and `scan`. `state` does not check for drift,
+as `ubx_status` could: that is `scan`. If your client's settings allow
+tools by name, update them.
 
 The five blueprint tools, `draft_ubxfile`, `validate_ubxfile`,
 `build_blueprint`, `list_blueprints` and `describe_blueprint`, were

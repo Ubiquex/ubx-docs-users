@@ -1,7 +1,7 @@
 ---
 title: "Connect VS Code"
 group: "MCP"
-description: "Configure VS Code to call ubx mcp's own read-only tools."
+description: "Configure VS Code to use ubx mcp's tools."
 ---
 
 VS Code's own MCP config file uses a genuinely different top-level key
@@ -26,11 +26,16 @@ For a config that follows you across projects instead, run **MCP:
 Open User Configuration** from the Command Palette and add the same
 entry there.
 
+With no arguments, `ubx mcp` serves the stack whose root it is started
+in, and exits if that is not a stack root. To name the stack yourself,
+make `args` `["mcp", "--serve", "/home/you/stacks/payments"]`.
+
 ## Verify
 
-Open the Chat view. `ubx` appears in the tools list with its three
+Open the Chat view. `ubx` appears in the tools list with its eight
 tools; select it to confirm they're the ones `ubx mcp --help` lists
-(`why`, `status`, `scan`).
+(`stacks`, `state`, `schema`, `why`, `history`, `scan`, `plan`,
+`apply`).
 
 ## See also
 

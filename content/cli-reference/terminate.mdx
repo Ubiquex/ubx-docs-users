@@ -8,9 +8,7 @@ writing a whole intent document just to say "get rid of this." `ubx
 terminate` skips that entirely, the address is the whole specification,
 the ledger already knows everything else about it.
 
-This is the human-facing verb for what the schema calls a destroy. `ubx
-destroy` isn't a real command, it exists purely to catch Terraform
-muscle memory and redirect it here.
+This is the human-facing verb for what the schema calls a destroy.
 
 ## Usage
 
@@ -36,18 +34,6 @@ blast radius: +0 ~0 -1
 
 ubx-proposal: 37b097a1d5e0...
 next: ubx ship 37b097a1d5e0 --confirm-destroys
-```
-
-Typing the wrong verb from muscle memory:
-
-```bash
-ubx destroy payments.aws_sqs_queue.pipeline-events
-```
-
-```bash
-destroy: there is no "ubx destroy" -- use "ubx terminate" (same
-destroys[] machinery underneath, ledger-derived, no authoring document
-needed)
 ```
 
 ## Flags

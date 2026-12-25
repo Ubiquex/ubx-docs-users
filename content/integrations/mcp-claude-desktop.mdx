@@ -1,7 +1,7 @@
 ---
 title: "Connect Claude Desktop"
 group: "MCP"
-description: "Configure Claude Desktop to call ubx mcp's own read-only tools."
+description: "Configure Claude Desktop to use ubx mcp's tools."
 ---
 
 Claude Desktop starts MCP servers from a JSON config file, one entry
@@ -21,22 +21,22 @@ Add a `ubx` entry:
 ```json
 {
   "mcpServers": {
-    "ubx": { "command": "ubx", "args": ["mcp"] }
+    "ubx": { "command": "ubx", "args": ["mcp", "--serve", "/home/you/stacks/payments"] }
   }
 }
 ```
 
-Claude Desktop launches `ubx mcp` with this config file's own working
-directory context -- point Claude Desktop at a real ledger checkout the
-same way you'd `cd` there yourself before running `ubx` from a
-terminal.
+`--serve` names the root of the stack you want to ask about: the
+directory that holds its `.ubx/`. Claude Desktop does not start the
+server there, and without `--serve`, `ubx mcp` exits unless it is started
+in a stack root. Repeat it to serve more than one stack.
 
 ## Verify
 
 Quit Claude Desktop completely and relaunch it -- the config only loads
 at startup. Click the "Add files, connectors, and more" indicator in
 the composer, then **Connectors**, then **Manage connectors**. `ubx`
-should list its three tools.
+should list its eight tools.
 
 ## See also
 
