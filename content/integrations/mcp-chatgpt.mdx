@@ -1,7 +1,7 @@
 ---
 title: "Connect ChatGPT"
 group: "MCP"
-description: "Configure the ChatGPT desktop app to call ubx mcp's own read-only tools -- not supported in ChatGPT web."
+description: "Configure the ChatGPT desktop app to use ubx mcp's tools -- not supported in ChatGPT web."
 ---
 
 This is narrower than it sounds, on purpose. Confirmed directly
@@ -21,7 +21,8 @@ workaround, the desktop app's own real, documented mechanism.
 
 In the ChatGPT desktop app, open **Settings**, then **MCP servers**,
 then **Add server**. Enter a name (`ubx`), choose **STDIO**, and enter
-`ubx mcp` as the command. Save, then **Restart**.
+`ubx mcp --serve /home/you/stacks/payments` as the command, with the
+root of your own stack. Save, then **Restart**.
 
 For direct file editing instead -- the same configuration Codex CLI and
 the Codex IDE extension also read -- add an entry to
@@ -30,13 +31,15 @@ the Codex IDE extension also read -- add an entry to
 ```toml
 [mcp_servers.ubx]
 command = "ubx"
-args = ["mcp"]
+args = ["mcp", "--serve", "/home/you/stacks/payments"]
 ```
+
+Without `--serve`, `ubx mcp` exits unless it is started in a stack root.
 
 ## Verify
 
 In the composer, type `/mcp` to view connected servers. `ubx` should
-list its three tools.
+list its eight tools.
 
 ## See also
 

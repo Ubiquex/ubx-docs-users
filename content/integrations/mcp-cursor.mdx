@@ -1,7 +1,7 @@
 ---
 title: "Connect Cursor"
 group: "MCP"
-description: "Configure Cursor to call ubx mcp's own read-only tools."
+description: "Configure Cursor to use ubx mcp's tools."
 ---
 
 Cursor reads MCP servers from an `mcp.json` file, the same
@@ -21,10 +21,14 @@ everywhere:
 }
 ```
 
+With no arguments, `ubx mcp` serves the stack whose root it is started
+in, and exits if that is not a stack root. To name the stack yourself,
+make `args` `["mcp", "--serve", "/home/you/stacks/payments"]`.
+
 ## Verify
 
 Open Cursor Settings, then **MCP**. `ubx` should show as connected,
-with its three tools listed underneath.
+with its eight tools listed underneath.
 
 ## See also
 

@@ -1,7 +1,7 @@
 ---
 title: "Connect Claude Code"
 group: "MCP"
-description: "Configure Claude Code to call ubx mcp's own read-only tools."
+description: "Configure Claude Code to use ubx mcp's tools."
 ---
 
 Claude Code adds MCP servers through its own CLI command, not a config
@@ -31,6 +31,10 @@ check into version control so everyone gets the same server:
 }
 ```
 
+With no arguments, `ubx mcp` serves the stack whose root it is started
+in, and exits if that is not a stack root. To use it from anywhere else,
+name the stack: `ubx mcp --serve /home/you/stacks/payments`.
+
 A teammate who pulls a repo with `.mcp.json` already in it still has
 to approve the server once, the first time they run `claude`
 interactively in that project.
@@ -42,7 +46,7 @@ claude mcp list
 ```
 
 `ubx` should show `✔ Connected`. Inside a session, `/mcp` lists the
-same thing along with `ubx`'s three tools.
+same thing along with `ubx`'s eight tools.
 
 ## See also
 

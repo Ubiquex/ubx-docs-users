@@ -11,8 +11,8 @@ need to stay separate.
 
 ## How it works
 
-Ubx exposes a real MCP server so an assistant can call commands like
-`why`, `status`, and `scan` directly, connected like this:
+Ubx exposes a real MCP server so an assistant can call tools like
+`why`, `state`, and `scan` directly, connected like this:
 
 ```json
 {
@@ -22,12 +22,13 @@ Ubx exposes a real MCP server so an assistant can call commands like
 }
 ```
 
-Started like that, every tool is read-only against your ledger and live
-infrastructure.
+Started like that, it serves the stack whose root it is started in. Add
+`--serve <stack-root>` to name the stack instead, once per stack. The
+assistant sees those stacks and no others.
 
-Start it with `--serve <stack-root>` and the assistant can also propose
-changes to that stack, with `plan`, and apply them, with `apply`. But
-`apply` refuses until you have approved the change, and **no tool
+Six of its eight tools only read. With the other two the assistant can
+propose a change to a served stack, with `plan`, and apply it, with
+`apply`. But `apply` refuses until you have approved the change, and **no tool
 approves**. You approve on a page the server shows you on your own
 machine: the change itself, rendered from the proposal, with the
 assistant's own description labelled as unchecked. The ledger then
@@ -57,9 +58,9 @@ A question answered through the MCP server reads the exact same ledger
 ubx why payments.aws_sqs_queue.pipeline-events
 ```
 
-There's no separate, assistant-specific view of your infrastructure
-that could ever disagree with the real one, it's the same command,
-the same data, just reachable through a different interface.
+There's no separate, assistant-specific copy of your infrastructure's
+history that could ever disagree with the real one. It's the same
+ledger, reachable through a different interface.
 
 ## Why it matters
 

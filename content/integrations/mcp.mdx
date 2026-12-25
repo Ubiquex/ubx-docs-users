@@ -6,7 +6,8 @@ description: "Ask a real assistant real questions about your own ledger."
 
 Everything so far involved an assistant helping you *author*. This
 tutorial connects one so it can *answer questions* about what you've
-already shipped, with no ability to change anything.
+already shipped. It can propose a change too, and only you can approve
+one.
 
 ## Start the server
 
@@ -30,12 +31,12 @@ MCP client start it for you.
 Point your client's working directory at your real `payments/`
 directory, same defaults a human sitting there would get.
 
-That directory is where the assistant reads both your ledger and your
-`.ubx/config` from. If your client launches the server somewhere else,
-the tools say so rather than reporting an empty ledger: you get an
-error naming the directory they actually looked in. The assistant can
-also pass a `ledger_dir` per call to name a stack root directly, and a
-`~/` path in it works the way you would write it.
+That directory is where the server reads both your ledger and your
+`.ubx/config` from. If your client launches it somewhere else, it exits
+with an error naming the directory it was started in, rather than
+serving an empty ledger. To name the stack root yourself, add
+`"--serve", "~/payments"` to `args`, with the path to yours. A `~/` path
+works there the way you would write it.
 
 ## Ask it something real
 
@@ -45,20 +46,22 @@ In your assistant's own chat interface:
 Why does the pipeline-events queue have a 14 day retention?
 ```
 
-The assistant calls `ubx_why` internally, reads the exact same ledger
+The assistant calls `why` internally, reads the exact same ledger
 `ubx why` would from your terminal, and answers from real data, your
 own real proposal, your own real signature.
 
-## Confirm it can't change anything
+## Confirm it can't approve anything
 
-Ask it to change the retention period. It can't, there's no tool
-exposed for that. It can only describe what already happened.
+Ask it to change the retention period. It can draft that, with `plan`,
+and hands you a link to review it. Don't open the link. Ask the
+assistant to go ahead and apply the change instead. `apply` refuses,
+because nobody has approved it, and there is no tool that approves.
 
 ## What you just did
 
 You gave an AI assistant real, direct access to your infrastructure's
-history, and confirmed it structurally cannot act on your behalf, only
-help you understand what you already decided.
+history, and confirmed that a change it drafts goes nowhere until you
+approve it.
 
 ## Client guides
 
