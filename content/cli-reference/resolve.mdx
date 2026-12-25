@@ -62,9 +62,10 @@ resolved: payments: 1 create(s), 0 change(s), 0 terminate(s)
 
 ## Notes
 
-The result is a genuine draft: no `id`, no `acceptance` yet. Pipe it
-into `ubx accept` directly, or `ubx propose` if your team's ceremony
-needs a PR-body trailer hash first. Resolve never reads live provider
+The result is a genuine draft: no `id`, no `acceptance` yet. Write it to
+a file with `--out` and give that file to `ubx accept`. If you want the
+proposal's hash, run [`ubx plan --full-hashes`](/cli-reference/plan)
+instead: it resolves the same input and prints it. Resolve never reads live provider
 state, a change proposal's "before" always comes from the ledger's own
 folded history, never a fresh cloud read (that happens later, at ship
 time).
@@ -74,4 +75,4 @@ time).
 - [The Proposal](/concepts/proposal)
 - [FoldState](/concepts/foldstate)
 - [`ubx plan`](/cli-reference/plan)
-- [`ubx propose`](/cli-reference/propose)
+- [`ubx accept`](/cli-reference/accept)
