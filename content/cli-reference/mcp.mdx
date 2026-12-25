@@ -80,8 +80,9 @@ permanently.
 `history` reports **what has happened**: every proposal in the stack,
 newest first, including the ones for resources that are now gone. Each
 entry carries a proposal ID that `why` takes directly, so an assistant
-can list what happened and then ask for the full detail of any one
-decision.
+can list what happened and then ask who approved any one change and
+whether that still checks out. For the exact values a past change set,
+run [`ubx why`](/cli-reference/why) with the ID yourself.
 
 `state`'s own response includes `proposals_total` for this reason, so an
 empty result is never ambiguous: zero resources with a nonzero
@@ -230,8 +231,9 @@ is also how ubx records one in the ledger the other tools read.
 
 `ubx_why`, `ubx_status`, `ubx_history` and `ubx_scan` were removed. Use
 `why`, `state`, `history` and `scan`. `state` does not check for drift,
-as `ubx_status` could: that is `scan`. If your client's settings allow
-tools by name, update them.
+as `ubx_status` could: that is `scan`. `why` does not return the whole
+proposal, as `ubx_why` did. If your client's settings allow tools by
+name, update them.
 
 The five blueprint tools, `draft_ubxfile`, `validate_ubxfile`,
 `build_blueprint`, `list_blueprints` and `describe_blueprint`, were
