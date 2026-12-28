@@ -282,6 +282,39 @@ not applied: proposal 2fa1e6b3c6a558d139a7ba7a8403f7459e5f04e01f51ddbb9391d2f18d
 [A create with an unknown result](/concepts/executor#a-create-with-an-unknown-result)
 says what to do.
 
+## Destroy something
+
+The assistant names the addresses in `destroys`:
+
+```json
+{
+  "stack": "payments",
+  "summary": "Remove the orders queue",
+  "change": { "destroys": ["payments.fake_widget.orders"] }
+}
+```
+
+The page shows what is about to go, as the ledger has it:
+
+```text
+This change creates 0, modifies 0 and destroys 1 resource(s).
+
+== DESTROY (1) ==
+
+- destroy payments.fake_widget.orders
+    No other stack was checked for anything that depends on this resource. If one
+      does, this destroy breaks it.
+    provider.source = ""
+    provider.version = ""
+    state.id = "computed-id-orders"
+    state.name = "orders"
+    state.password = null
+    state.tags.env = "staging"
+```
+
+You tick the box, and then approve. ubx checks other stacks if you
+[name them in the config](/concepts/orphan-protection).
+
 ### When a destroy is refused
 
 ubx looks at every resource once more before it destroys anything. It
@@ -328,8 +361,35 @@ It goes from what the ledger has now to what it had then. Nothing was read from 
 ```
 
 It brings back the resources and their settings, never the data that was
-in them. More is in [`ubx restore`](/cli-reference/restore), which makes
-the same plan.
+in them.
+
+A restore doesn't look at the live resources. If somebody changed one by
+hand, `apply` refuses to touch it. Have the assistant
+[scan](#find-and-settle-drift) first if you are not sure.
+
+The proposal that `to` names counts as part of the earlier state. Changes
+that failed or were never applied don't count.
+
+### What can't come back as it was
+
+- **Passwords.** The ledger has the name of a [secret](/concepts/secrets)
+  and never its value. ubx sends the value that the name has now. If the
+  ledger has no name, or the stack no longer declares it, the restore is
+  refused and lists every such attribute.
+- **IDs.** A resource that is created again gets a new ID. ubx puts the
+  new one wherever the ledger recorded that the value came from that
+  resource. An ID that somebody typed by hand stays as it is.
+- **Values the provider chose.** If no change ever set an attribute, ubx
+  doesn't put it back, and says so in the plan.
+
+Two resources that each wait for the other can't be restored in one plan.
+ubx refuses and names them.
+
+### Without an assistant
+
+No command does a restore. Look up the earlier values with
+[`ubx why`](/cli-reference/why), put them in your program or intent file,
+and plan that with [`ubx plan`](/cli-reference/plan).
 
 ## Find and settle drift
 

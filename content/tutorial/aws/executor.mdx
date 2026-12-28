@@ -1,6 +1,6 @@
 ---
 title: "The executor and real destroys"
-description: "Watch the real state machine, then terminate something for real."
+description: "Watch the real state machine, then destroy something for real."
 ---
 
 Every resource you've shipped moved through a real, recorded state
@@ -25,39 +25,65 @@ started, what failed and why, and what ubx found when it looked again.
 Every state, recorded before the risky provider call it precedes, not
 after.
 
-## Terminate a real resource
+## Plan the destroy
+
+If your assistant has [the ubx tools](/integrations/mcp), ask it to remove
+the queue, and approve that on the page. To do it by hand, name the queue
+in a file, `remove-queue.json`:
+
+```json
+{
+  "schema_version": 1,
+  "kind": "ubx:intent/v1",
+  "stack": "payments",
+  "intent": { "summary": "Remove the queue" },
+  "destroys": ["payments.aws_sqs_queue.pipeline-events"]
+}
+```
 
 ```bash
-ubx terminate payments.aws_sqs_queue.pipeline-events
+ubx plan remove-queue.json
 ```
 
 ```text
-Plan  payments
+Plan  payments · from remove-queue.json
 
   - payments.aws_sqs_queue.pipeline-events destroy
-      message_retention_seconds: 345600
+      …
+      message_retention_seconds: 1209600
+      name: "pipeline-events"
 
 delta: +0 ~0 -1
 
 blast radius: +0 ~0 -1
+warning: no dependent stacks were checked, so another stack may still reference
+  payments.aws_sqs_queue.pipeline-events -- set known_dependents in .ubx/config, or pass
+  --known-dependent <ledger_dir>, to check before destroying
 
-ubx-proposal: 37b097a1d5e0…
-next: ubx ship 37b097a1d5e0 --confirm-terminate
+ubx-proposal: a2ca1b07f67a…
+next: ubx ship a2ca1b07f67a --confirm-destroys
 ```
 
-`--confirm-terminate` and `--confirm-destroys` are the same flag. If
-something else in the stack still needs the queue, ubx refuses and names
-it.
+If something else in the stack still needs the queue, ubx refuses and
+names it. The policy from [the first page](/tutorial/aws/first-resource)
+does, because it has the queue's ARN in it. If you still have that policy,
+add these two to `destroys`:
+
+```json
+"payments.aws_iam_policy.ci-runner-access",
+"payments.aws_iam_role_policy_attachment.ci-runner-access-attachment"
+```
 
 ## Ship it, with the required confirmation
 
 ```bash
-ubx ship 37b097a1d5e0 --confirm-destroys
+ubx ship a2ca1b07f67a --confirm-destroys
 ```
 
-```bash
-  ✓ aws_sqs_queue.pipeline-events : shipped · confirmed by reconciliation
-1 resource(s), 1 shipped, 0 failed, 0 still unknown -- outcome: shipped
+```text
+  ✓ payments.aws_sqs_queue.pipeline-events: shipped · confirmed by reconciliation              0:00
+
+1 resource(s), 1 shipped, 0 failed, 0 still unknown -- outcome: shipped · total 0:00
 ```
 
 Real reconciliation, ubx read back and confirmed the queue is genuinely
@@ -75,7 +101,7 @@ shows the resource as gone.
 
 ## What you just did
 
-You watched the real executor state machine directly, and terminated a
+You watched the real executor state machine directly, and destroyed a
 real resource with real, required friction, confirmed by an honest
 read-back, not a trusted claim.
 

@@ -13,7 +13,7 @@ by hand and hoping they still fit?
 Every resource has exactly one address:
 `<stack>.<type>.<name>`, for example
 `payments.aws_sqs_queue.pipeline-events`. This one string is how `why`,
-`blame`, `terminate`, and every reference find the same resource,
+`blame`, a destroy, and every reference find the same resource,
 unambiguously, every time.
 
 Environments aren't a separate concept ubx tracks anywhere. They're just

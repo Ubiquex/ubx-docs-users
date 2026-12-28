@@ -41,7 +41,7 @@ accepted 2fadcf00622d… (stack payments) via local plan
 A destroy needs a second yes:
 
 ```bash
-ubx ship 408b9e5b1f0f --confirm-destroys
+ubx ship f92fcb12e3fe --confirm-destroys
 ```
 
 ```text
@@ -54,10 +54,6 @@ ubx ship 408b9e5b1f0f --confirm-destroys
 
 <ResponseField name="--confirm-destroys">
   Required for any plan with `blast_radius.destroys > 0`. Unused if `hash` is already accepted, since that confirmation happened at accept time.
-</ResponseField>
-
-<ResponseField name="--confirm-terminate">
-  Alias for `--confirm-destroys`, matches the wording `ubx terminate`'s own hint shows. Either spelling satisfies both.
 </ResponseField>
 
 <ResponseField name="--yes">
@@ -178,4 +174,3 @@ Shipping one writes it to the ledger, and that is all.
 - [Destroys & Tombstones](/concepts/destroys)
 - [`ubx plan`](/cli-reference/plan)
 - [`ubx accept`](/cli-reference/accept)
-- [`ubx terminate`](/cli-reference/terminate)

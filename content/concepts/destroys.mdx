@@ -12,12 +12,28 @@ A destroy names the address of the resource. If a resource is missing from
 your next plan, nothing happens to it. A forgotten paragraph can't delete
 a database.
 
-It also takes a second yes. On the command line that is a flag, and on the
-[approval page](/cli-reference/mcp#approve-or-decline) a box to tick:
+An assistant names it in `destroys` when it calls
+[`plan`](/cli-reference/mcp#destroy-something):
+
+```json
+{
+  "stack": "payments",
+  "summary": "Remove the consumer",
+  "change": { "destroys": ["payments.fake_widget.consumer"] }
+}
+```
+
+Without an assistant, an
+[intent file](/cli-reference/plan#destroy-a-resource) has the same
+`destroys`, and you give it to `ubx plan`.
+
+It also takes a second yes. On the
+[approval page](/cli-reference/mcp#approve-or-decline) that is a box to
+tick, and on the command line a flag:
 
 ```bash
-ubx terminate payments.fake_widget.consumer
-ubx ship 408b9e5b1f0f --confirm-destroys
+ubx plan remove.json
+ubx ship f92fcb12e3fe --confirm-destroys
 ```
 
 ## When ubx refuses
@@ -26,8 +42,8 @@ ubx ship 408b9e5b1f0f --confirm-destroys
 what it is and where:
 
 ```text
-terminate: resolve: destroy target is still referenced by a resource this proposal does not
-  also destroy or update: payments.fake_widget.orders is still referenced by
+plan: resolve: destroy target is still referenced by a resource this proposal does not also
+  destroy or update: payments.fake_widget.orders is still referenced by
   payments.fake_widget.consumer (tags.queue), which this proposal does not also destroy or
   update
 ```
@@ -74,11 +90,11 @@ ubx why payments.fake_widget.orders
 You can still read who created it, what it was, and who approved its end.
 The proposal that destroyed it is its last entry, the tombstone.
 
-A [restore](/cli-reference/restore) can create the resource again with the
+A [restore](/cli-reference/mcp#go-back-to-an-earlier-state) can create the resource again with the
 same settings. It can't bring back data. A restored database is empty.
 
 ## See also
 
-- [`ubx terminate`](/cli-reference/terminate)
+- [`ubx mcp`](/cli-reference/mcp#destroy-something)
+- [`ubx plan`](/cli-reference/plan#destroy-a-resource)
 - [`ubx ship`](/cli-reference/ship)
-- [`ubx mcp`](/cli-reference/mcp#when-a-destroy-is-refused)

@@ -55,6 +55,50 @@ Plan  payments · from create_platform.go
 ...
 ```
 
+### Destroy a resource
+
+An assistant proposes a destroy with the `plan` tool of
+[`ubx mcp`](/cli-reference/mcp#destroy-something). Without one, write an
+intent file that names the address in `destroys`:
+
+```json
+{
+  "schema_version": 1,
+  "kind": "ubx:intent/v1",
+  "stack": "payments",
+  "intent": { "summary": "Remove the consumer" },
+  "destroys": ["payments.fake_widget.consumer"]
+}
+```
+
+```bash
+ubx plan remove.json
+```
+
+```text
+Plan  payments · from remove.json
+
+  - payments.fake_widget.consumer destroy
+      id: "computed-id-consumer"
+      name: "consumer"
+      password: null
+      tags.queue: "computed-id-orders"
+
+delta: +0 ~0 -1
+
+blast radius: +0 ~0 -1
+warning: no dependent stacks were checked, so another stack may still reference
+  payments.fake_widget.consumer -- set known_dependents in .ubx/config, or pass
+  --known-dependent <ledger_dir>, to check before destroying
+
+ubx-proposal: f92fcb12e3fe…
+next: ubx ship f92fcb12e3fe --confirm-destroys
+```
+
+The file can hold `resources` too, so one plan can change a resource and
+destroy another. If something still needs the resource, the plan is
+[refused](/concepts/destroys#when-ubx-refuses).
+
 ## Flags
 
 <ResponseField name="--from-code" type="string" deprecated>
@@ -107,8 +151,8 @@ it carries no weight until something actually accepts or ships it.
 ### When a plan would change something that was set deliberately
 
 Most of what you declare, `ubx` moves toward. A few things move away from
-it on purpose: [`ubx restore`](/cli-reference/restore) puts a resource
-back to an earlier head, and accepting a drift revert puts one back to
+it on purpose: a [restore](/cli-reference/mcp#go-back-to-an-earlier-state) puts a resource
+back to an earlier proposal, and accepting a drift revert puts one back to
 what the ledger already believed.
 
 Afterwards your declaration and your ledger disagree by design, and the
@@ -165,8 +209,7 @@ and no longer managed by anything. Nothing will propose changing it and
 nothing will warn you about it, because every warning is about resources
 a plan is going to touch.
 
-To remove it, name it: [`ubx terminate`](/cli-reference/terminate) takes
-an address. To manage it again, declare it again.
+To remove it, [name it in `destroys`](#destroy-a-resource). To manage it again, declare it again.
 </Warning>
 
 ## See also
