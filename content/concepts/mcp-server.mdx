@@ -3,72 +3,98 @@ title: "MCP Server"
 description: "An assistant can read your infrastructure and propose changes. Only you can approve one."
 ---
 
-Asking an AI assistant a question about your infrastructure, "why does
-this queue have a 14 day retention", is genuinely useful. Letting it
-propose a change is useful too. Letting it approve its own change is
-not: an approval nobody gave is not an approval. Those capabilities
-need to stay separate.
+You can ask an AI assistant why a queue has a 14 day retention, and it can
+look that up in your ledger. You can also have it propose a change. What
+it must not do is approve its own change. ubx keeps these apart.
 
 ## How it works
 
-Ubx exposes a real MCP server so an assistant can call tools like
-`why`, `state`, and `scan` directly, connected like this:
+MCP is how an assistant gets tools. Your assistant starts `ubx mcp` by
+itself, with a line like this in its settings:
 
 ```json
 {
   "mcpServers": {
-    "ubx": { "command": "ubx", "args": ["mcp"] }
+    "ubx": { "command": "ubx", "args": ["mcp", "--serve", "/home/you/stacks/payments"] }
   }
 }
 ```
 
-Started like that, it serves the stack whose root it is started in. Add
-`--serve <stack-root>` to name the stack instead, once per stack. The
-assistant sees those stacks and no others.
+`--serve` names the directory of a stack. The assistant sees the stacks
+you name there and no others.
 
-Six of its eight tools only read. With the other two the assistant can
-propose a change to a served stack, with `plan`, and apply it, with
-`apply`. But `apply` refuses until you have approved the change, and **no tool
-approves**. You approve on a page the server shows you on your own
-machine: the change itself, rendered from the proposal, with the
-assistant's own description labelled as unchecked. The ledger then
-records that someone at your machine approved it, and keeps the exact
-page you saw. See [`ubx mcp`](/cli-reference/mcp) for the full sequence.
+It gets eight tools. Six of them only read. `plan` proposes a change, and
+`apply` applies one that you approved. **No tool approves.**
+
+## From a request to a change
+
+1. You ask for a change, and the assistant calls `plan`. Nothing is
+   changed. ubx keeps the plan and gives back a link.
+2. You open the link. The page is served by ubx on its own machine, and
+   shows the change itself. What the assistant wrote about it is there
+   too, marked as unchecked.
+3. You approve or decline. If you decline, you can give a reason, and the
+   assistant gets to read it.
+4. The assistant has called `apply` in the meantime. It waits up to 45
+   seconds for you and can be called again. When you approve, the change
+   is applied. You don't have to say anything in the chat.
+
+The ledger then records that someone at your machine approved the change,
+and keeps the page as you saw it.
+
+[Your first approved change](/integrations/mcp) goes through this step by
+step. [`ubx mcp`](/cli-reference/mcp) has every tool.
+
+## What an assistant can propose
+
+- **A change it writes out**: create, modify or destroy resources.
+- **A restore**: take the stack back to what it was at an earlier
+  proposal.
+- **What to do about [drift](/concepts/drift)**, when somebody changed a
+  resource outside ubx. Either the ledger records what is there now, or an
+  apply puts back what was recorded.
+
+It can't propose a password. It names a [secret](/concepts/secrets) that
+you declared, and never sees the value.
 
 ## Why there is no approve tool
 
-A gate an assistant can open is not a gate. Guarding an approve tool
-with a permission or a token does not help, because the assistant would
-have to hold whatever opens it. A tool that does not exist cannot be
-called, misconfigured, or talked into anything, so approval lives
-somewhere the assistant has no tool for at all.
+A gate that the assistant can open is not a gate. A permission or a token
+doesn't help, because the assistant would have to hold it. So there is no
+such tool, and approval happens on a page that no tool can reach.
 
-The record is honest about its limits. The page proves someone at the
-machine clicked approve, not who, and it records `loopback:presence`
-rather than a name nobody verified. A program with a shell on the same
-machine could post the form too, so serve stacks to an assistant in an
-environment where that is not a concern.
+This has limits. The page shows that someone at the machine approved. It
+can't tell who, so the ledger records `loopback:presence` and no name. A
+program that runs on the same machine could also send the form. If your
+assistant can run any shell command there, the page alone doesn't stop it.
+[Running ubx on another machine](/integrations/mcp-remote) keeps the cloud
+credentials away from it, but the tunnel still ends on yours.
 
-## What this actually looks like
+## What waits, and what is kept
 
-A question answered through the MCP server reads the exact same ledger
-`ubx why` would read directly:
+Plans that wait for approval live in the memory of the running server.
+When it stops, they are gone, and the assistant has to plan again. The
+page offers only plans that this server made. A plan you made with the
+command line is accepted there, with [`ubx ship`](/cli-reference/ship) or
+[`ubx accept`](/cli-reference/accept).
 
-```bash
-ubx why payments.aws_sqs_queue.pipeline-events
-```
+What you approved is in the ledger, and stays.
 
-There's no separate, assistant-specific copy of your infrastructure's
-history that could ever disagree with the real one. It's the same
-ledger, reachable through a different interface.
+## What to keep in mind
 
-## Why it matters
+**Don't close the assistant while something is being created.** Most
+assistants stop the server a few seconds after they close. ubx then can't
+write down how the create ended.
+[What to do then](/concepts/executor#a-create-with-an-unknown-result).
 
-You get real, grounded answers about your own infrastructure's actual
-history, and changes an assistant can draft but never approve, each one
-carrying a record of what you were shown when you said yes.
+**One apply of a stack runs at a time.** A second one changes nothing and
+says what is running. If the ledger is in a
+[remote store](/concepts/remote-stores), that only holds within one
+server, so don't apply the same stack from two machines at once.
 
 ## See also
 
+- [Your first approved change](/integrations/mcp)
 - [`ubx mcp`](/cli-reference/mcp)
-- [`ubx verify`](/cli-reference/verify)
+- [Run ubx on a remote machine](/integrations/mcp-remote)
+- [The Trust Boundary](/concepts/trust-boundary)

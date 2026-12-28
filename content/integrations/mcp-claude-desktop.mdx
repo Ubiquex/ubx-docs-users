@@ -2,44 +2,60 @@
 title: "Connect Claude Desktop"
 group: "MCP"
 description: "Configure Claude Desktop to use ubx mcp's tools."
+order: 3
 ---
 
-Claude Desktop starts MCP servers from a JSON config file, one entry
-per server, the same shape every server in this file shares.
+Claude Desktop reads its MCP servers from a JSON file.
 
 ## Configure
 
-Open the Claude menu (not the in-window settings) and select
-**Settings...**, then the **Developer** tab, then **Edit Config**. This
-opens (or creates) the real config file directly:
+Open the Claude menu, not the settings inside the window, and choose
+**Settings...**, then **Developer**, then **Edit Config**. This opens the
+file, or creates it:
 
-* **macOS**: `~/Library/Application Support/Claude/claude_desktop_config.json`
-* **Windows**: `%APPDATA%\Claude\claude_desktop_config.json`
+- **macOS**: `~/Library/Application Support/Claude/claude_desktop_config.json`
+- **Windows**: `%APPDATA%\Claude\claude_desktop_config.json`
 
-Add a `ubx` entry:
+Add `ubx`, with the root of your own stack:
 
 ```json
 {
   "mcpServers": {
-    "ubx": { "command": "ubx", "args": ["mcp", "--serve", "/home/you/stacks/payments"] }
+    "ubx": {
+      "command": "/usr/local/bin/ubx",
+      "args": ["mcp", "--serve", "/home/you/stacks/payments"]
+    }
   }
 }
 ```
 
-`--serve` names the root of the stack you want to ask about: the
-directory that holds its `.ubx/`. Claude Desktop does not start the
-server there, and without `--serve`, `ubx mcp` exits unless it is started
-in a stack root. Repeat it to serve more than one stack.
+The root is the directory that holds the stack's `.ubx/`. Claude Desktop
+doesn't start ubx there, so `--serve` is needed. Repeat it for more
+stacks.
+
+There is no ubx for Windows. From a Windows machine, use
+[ubx on a remote machine](/integrations/mcp-remote).
 
 ## Verify
 
-Quit Claude Desktop completely and relaunch it -- the config only loads
-at startup. Click the "Add files, connectors, and more" indicator in
-the composer, then **Connectors**, then **Manage connectors**. `ubx`
-should list its eight tools.
+Quit Claude Desktop completely and start it again. It reads the file only
+at the start. Then open the "Add files, connectors, and more" menu in the
+message box, **Connectors**, **Manage connectors**. `ubx` should list its
+eight tools.
+
+## Good to know
+
+**Variables.** An app doesn't get the variables of your shell. If ubx
+needs cloud credentials or [secrets](/concepts/secrets) from variables,
+put them where the app can see them, or let ubx find the credentials in a
+file such as `~/.aws`.
+
+**Quitting stops ubx.** Plans that wait for approval are lost. Don't quit
+while a resource is being created, or
+[nobody knows how it ended](/concepts/executor#a-create-with-an-unknown-result).
 
 ## See also
 
-- [MCP Server](/concepts/mcp-server)
+- [Your first approved change](/integrations/mcp)
 - [`ubx mcp`](/cli-reference/mcp)
-- [Connect an AI assistant](/integrations/mcp)
+- [MCP Server](/concepts/mcp-server)

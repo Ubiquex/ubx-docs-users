@@ -3,32 +3,87 @@ title: "Install"
 description: "Install ubx from a GitHub release or build it from source."
 ---
 
-Two ways to install `ubx` today: download a prebuilt binary from GitHub
-Releases, or build it from source with Go.
+## Before you start
+
+Two things are good to know before ubx manages anything real:
+
+- **Don't use an old ubx on a new ledger.** Once ubx v0.1.0 has written to
+  a ledger, a ubx from before that release must not be used on it. The old
+  one may misread what it finds there, and it may not warn you. If several
+  people share a ledger, upgrade together, CI included. If you have a
+  ledger from before, run [`ubx verify`](/cli-reference/verify) once after
+  the upgrade.
+- **Let ubx finish.** If you close your assistant or stop `ubx` while a
+  resource is being created, nobody knows whether the cloud finished it.
+  [What to do then](/concepts/executor#a-create-with-an-unknown-result).
 
 ## GitHub Releases
 
-Prebuilt binaries for macOS and Linux (Intel and Apple Silicon / ARM).
+There are binaries for macOS and Linux, for Intel (`amd64`) and for ARM
+and Apple Silicon (`arm64`).
+
+<Tabs>
+<Tab title="macOS, Apple Silicon">
 
 ```bash
-curl -L https://github.com/Ubiquex/ubiquex/releases/latest/download/ubx_<version>_<os>_<arch>.tar.gz | tar xz
+curl -LO https://github.com/Ubiquex/ubiquex/releases/download/v0.1.0/ubx_0.1.0_darwin_arm64.tar.gz
+curl -LO https://github.com/Ubiquex/ubiquex/releases/download/v0.1.0/checksums.txt
+shasum -a 256 --ignore-missing -c checksums.txt
+tar xzf ubx_0.1.0_darwin_arm64.tar.gz ubx
 sudo mv ubx /usr/local/bin/
 ```
 
-Replace `<version>`, `<os>` (`darwin` or `linux`), and `<arch>` (`amd64`
-or `arm64`) with the values matching your machine and the release you
-want. Every release lists the exact filenames on its
+</Tab>
+<Tab title="macOS, Intel">
+
+```bash
+curl -LO https://github.com/Ubiquex/ubiquex/releases/download/v0.1.0/ubx_0.1.0_darwin_amd64.tar.gz
+curl -LO https://github.com/Ubiquex/ubiquex/releases/download/v0.1.0/checksums.txt
+shasum -a 256 --ignore-missing -c checksums.txt
+tar xzf ubx_0.1.0_darwin_amd64.tar.gz ubx
+sudo mv ubx /usr/local/bin/
+```
+
+</Tab>
+<Tab title="Linux, amd64">
+
+```bash
+curl -LO https://github.com/Ubiquex/ubiquex/releases/download/v0.1.0/ubx_0.1.0_linux_amd64.tar.gz
+curl -LO https://github.com/Ubiquex/ubiquex/releases/download/v0.1.0/checksums.txt
+sha256sum --ignore-missing -c checksums.txt
+tar xzf ubx_0.1.0_linux_amd64.tar.gz ubx
+sudo mv ubx /usr/local/bin/
+```
+
+</Tab>
+<Tab title="Linux, arm64">
+
+```bash
+curl -LO https://github.com/Ubiquex/ubiquex/releases/download/v0.1.0/ubx_0.1.0_linux_arm64.tar.gz
+curl -LO https://github.com/Ubiquex/ubiquex/releases/download/v0.1.0/checksums.txt
+sha256sum --ignore-missing -c checksums.txt
+tar xzf ubx_0.1.0_linux_arm64.tar.gz ubx
+sudo mv ubx /usr/local/bin/
+```
+
+</Tab>
+</Tabs>
+
+The third command has to say `OK` for the file you downloaded. For another
+version, see the
 [GitHub Releases page](https://github.com/Ubiquex/ubiquex/releases).
 
-Verify the install:
+Check it:
 
 ```bash
 ubx version
 ```
 
+It prints `0.1.0` and the commit it was built from.
+
 ## Build from source
 
-Requires Go 1.26 or later.
+You need Go 1.26 or later.
 
 ```bash
 git clone https://github.com/Ubiquex/ubiquex.git
@@ -37,13 +92,11 @@ go build -o ubx ./cmd/ubx
 sudo mv ubx /usr/local/bin/
 ```
 
-Verify the install:
+`ubx version` prints `dev` for a build like this.
 
-```bash
-ubx version
-```
+There is no Homebrew tap yet.
 
-<Note>
-There's no Homebrew tap yet. It's a real option under consideration, not
-an oversight, and this page will be updated the moment one exists.
-</Note>
+## Next
+
+[Your first approved change](/integrations/mcp) takes about ten minutes
+and needs no cloud account.

@@ -1,0 +1,172 @@
+---
+title: "Run ubx on a remote machine"
+group: "MCP"
+description: "Keep ubx and the cloud credentials on one machine, and use them from an assistant on another."
+order: 7
+---
+
+You may want ubx on a machine that is not your laptop. The cloud
+credentials then stay on that machine, or it is the only one that can
+reach the network you manage.
+
+`ubx mcp` never listens on a network. Your assistant talks to it through
+its standard input and output, and the approval page listens on
+`127.0.0.1` only. ubx refuses any other address. So something else has to
+carry the connection, and SSH does it well: your assistant starts `ssh`
+instead of `ubx`, and `ssh` brings the approval page to your browser.
+
+## Before you start
+
+- ubx is installed on the remote machine, and the stack is there.
+- You can log in there with an SSH key, and without typing anything. The
+  assistant starts `ssh` with no terminal, so nobody can type a password
+  or a passphrase. Use a key that your SSH agent has loaded.
+- You have connected once by hand. SSH asks about a host it doesn't know,
+  and without a terminal it stops with `Host key verification failed.`
+
+This checks all three. It has to print a version, and ask you nothing:
+
+```bash
+ssh -T -o BatchMode=yes you@devbox ubx version
+```
+
+If it says that `ubx` was not found, see
+[Credentials and PATH](#credentials-and-path) below.
+
+## Set it up
+
+This is the command your assistant has to start:
+
+```bash
+ssh -T -L 7777:127.0.0.1:7777 you@devbox \
+  ubx mcp --serve /home/you/stacks/payments --approval-listen 127.0.0.1:7777
+```
+
+`-T` asks for no terminal, which would get in the way of the protocol.
+`-L` makes port 7777 of the remote machine reachable as port 7777 on
+yours. `--approval-listen` puts the approval page on that port. Without
+it, ubx picks another port every time.
+
+In Claude Code:
+
+```bash
+claude mcp add ubx -- ssh -T -o ExitOnForwardFailure=yes \
+  -L 7777:127.0.0.1:7777 you@devbox \
+  ubx mcp --serve /home/you/stacks/payments --approval-listen 127.0.0.1:7777
+```
+
+In a client with a JSON file:
+
+```json
+{
+  "mcpServers": {
+    "ubx": {
+      "command": "ssh",
+      "args": [
+        "-T", "-o", "ExitOnForwardFailure=yes",
+        "-L", "7777:127.0.0.1:7777", "you@devbox",
+        "ubx", "mcp", "--serve", "/home/you/stacks/payments",
+        "--approval-listen", "127.0.0.1:7777"
+      ]
+    }
+  }
+}
+```
+
+VS Code calls the outer key `servers`. With `ExitOnForwardFailure`, `ssh`
+stops if port 7777 is taken on your machine. Without it the tools would
+work, and the approval links would not.
+
+## Approve through the tunnel
+
+Ask for a change as usual. The link starts with `http://127.0.0.1:7777/`.
+Open it in the browser **on your own machine**. The assistant may tell you
+to open it on the machine that runs ubx, because ubx doesn't know about
+the tunnel. Both show the same page.
+
+**The port has to be the same on both sides.** The page answers only to
+the address it was started with. If you forward port 8888 to 7777, the
+link in the plan doesn't open, and port 8888 says:
+
+```text
+Wrong address
+
+This page is only served at http://127.0.0.1:7777.
+```
+
+If 7777 is taken, choose another number and write it in all three places.
+For the same reason, a second session needs a port of its own. Otherwise
+it ends with this message:
+
+```text
+mcp: approval page: listen on 127.0.0.1:7777: listen tcp 127.0.0.1:7777: bind: address
+  already in use
+```
+
+Anyone who is logged in to the remote machine can open the page there
+too, and the ledger can't tell who approved. Use a machine that you don't
+share, or share only with people who may approve.
+
+## When the connection drops
+
+**Plans that wait for approval are lost.** ubx keeps them in memory and
+stops when the connection ends. An old link then says `No such plan`. Ask
+for the plan again. A change you already approved is in the ledger, and
+the assistant can still apply it.
+
+**An apply that is running finishes what it has sent.** ubx sees that the
+connection is gone, waits for the provider, writes down the result, and
+stops. It starts nothing else. Ask the assistant to apply the same change
+again, and it goes on with the rest.
+
+**If the network goes silent, the remote ubx can stay for a while.** A
+laptop that goes to sleep doesn't say goodbye. The remote machine keeps
+waiting, and port 7777 stays taken, so reconnecting fails with the message
+above. To have it notice, set this in the `sshd_config` of the remote
+machine:
+
+```text
+ClientAliveInterval 15
+ClientAliveCountMax 3
+```
+
+It then gives up after about 45 seconds. If you can't change that, log in
+and stop the old process yourself. If you approved a change shortly before,
+give it time to finish first.
+
+## Credentials and PATH
+
+A command that `ssh` starts doesn't read your login profile. It may not
+find `ubx`, and it may lack the variables with your cloud credentials or
+your [secrets](/concepts/secrets). If your profile sets them, start ubx
+through a login shell:
+
+```bash
+ssh -T -L 7777:127.0.0.1:7777 you@devbox \
+  "bash -lc 'exec ubx mcp --serve /home/you/stacks/payments --approval-listen 127.0.0.1:7777'"
+```
+
+The profile must not print anything. Whatever it prints ends up in the
+middle of the protocol.
+
+Better still, don't keep keys in variables. On AWS, give the machine an
+instance role.
+
+## Other ways to connect
+
+SSH needs a way to reach the machine, and that can be a private one:
+
+- **A VPN.** Use the machine's private address in the same command.
+- **AWS Session Manager.** The machine needs no open port. Let `ssh` go
+  through it with a `ProxyCommand` in your `~/.ssh/config`, as
+  [AWS describes](https://docs.aws.amazon.com/systems-manager/latest/userguide/session-manager-getting-started-enable-ssh-connections.html).
+  The rest stays as it is.
+
+Don't put the approval page on a public address or behind a proxy. It asks
+for no login. Whoever reaches it can approve.
+
+## See also
+
+- [Your first approved change](/integrations/mcp)
+- [`ubx mcp`](/cli-reference/mcp)
+- [MCP Server](/concepts/mcp-server)

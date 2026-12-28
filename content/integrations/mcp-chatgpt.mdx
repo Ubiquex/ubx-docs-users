@@ -1,32 +1,29 @@
 ---
 title: "Connect ChatGPT"
 group: "MCP"
-description: "Configure the ChatGPT desktop app to use ubx mcp's tools -- not supported in ChatGPT web."
+description: "Configure the ChatGPT desktop app to use ubx mcp's tools. ChatGPT web can't."
+order: 6
 ---
 
-This is narrower than it sounds, on purpose. Confirmed directly
-against OpenAI's own current documentation: **ChatGPT web can't reach
-`ubx mcp` at all** -- it only uses remote, plugin-supplied MCP tools
-over HTTP, and doesn't read local configuration or expose a local
-command menu. `ubx mcp` serves over stdio, a local process, which
-ChatGPT web has no path to.
+This works in the **ChatGPT desktop app** only. ChatGPT in the browser
+uses remote MCP servers, and can't start a program on your machine.
+`ubx mcp` is such a program.
 
-The **ChatGPT desktop app** is a separate surface that shares its MCP
-configuration with Codex (OpenAI's own coding agent, CLI/desktop/IDE),
-and that shared configuration genuinely does support local stdio
-servers. This page covers that path specifically -- not a bridge or
-workaround, the desktop app's own real, documented mechanism.
+The desktop app shares its MCP settings with Codex, OpenAI's coding agent.
 
 ## Configure
 
-In the ChatGPT desktop app, open **Settings**, then **MCP servers**,
-then **Add server**. Enter a name (`ubx`), choose **STDIO**, and enter
-`ubx mcp --serve /home/you/stacks/payments` as the command, with the
-root of your own stack. Save, then **Restart**.
+In the desktop app, open **Settings**, **MCP servers**, **Add server**.
+Enter `ubx` as the name, choose **STDIO**, and enter this command with the
+root of your own stack:
 
-For direct file editing instead -- the same configuration Codex CLI and
-the Codex IDE extension also read -- add an entry to
-`~/.codex/config.toml`:
+```text
+ubx mcp --serve /home/you/stacks/payments
+```
+
+Save, then **Restart**.
+
+You can also add it to `~/.codex/config.toml`, which Codex reads too:
 
 ```toml
 [mcp_servers.ubx]
@@ -34,15 +31,22 @@ command = "ubx"
 args = ["mcp", "--serve", "/home/you/stacks/payments"]
 ```
 
-Without `--serve`, `ubx mcp` exits unless it is started in a stack root.
+Without `--serve`, ubx exits unless it is started in the root of a stack.
 
 ## Verify
 
-In the composer, type `/mcp` to view connected servers. `ubx` should
+Type `/mcp` in the message box to see the connected servers. `ubx` should
 list its eight tools.
+
+## Good to know
+
+**Quitting the app stops ubx.** Plans that wait for approval are lost.
+Don't quit while a resource is being created, or
+[nobody knows how it ended](/concepts/executor#a-create-with-an-unknown-result).
 
 ## See also
 
-- [MCP Server](/concepts/mcp-server)
+- [Your first approved change](/integrations/mcp)
+- [Run ubx on a remote machine](/integrations/mcp-remote)
 - [`ubx mcp`](/cli-reference/mcp)
-- [Connect an AI assistant](/integrations/mcp)
+- [MCP Server](/concepts/mcp-server)

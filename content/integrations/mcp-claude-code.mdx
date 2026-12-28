@@ -2,42 +2,50 @@
 title: "Connect Claude Code"
 group: "MCP"
 description: "Configure Claude Code to use ubx mcp's tools."
+order: 2
 ---
 
-Claude Code adds MCP servers through its own CLI command, not a config
-file you hand-edit directly.
+New to ubx? [Your first approved change](/integrations/mcp) sets up Claude
+Code with a practice stack. This page has the options.
 
 ## Configure
 
-Run this once, from anywhere:
+Run this in the directory where you will start `claude`, with the root of
+your own stack:
 
 ```bash
-claude mcp add ubx -- ubx mcp
+claude mcp add ubx -- ubx mcp --serve ~/stacks/payments
 ```
 
-The `--` separates Claude Code's own flags from the server's command --
-everything after it runs exactly as typed, `ubx mcp` with no arguments
-of its own. This adds `ubx` at user scope, available in every project.
+Everything after `--` is the command that Claude Code starts. Repeat
+`--serve` for more than one stack.
 
-For a team-shared setup instead, add `--scope project`: Claude Code
-writes the entry to a `.mcp.json` file at the project root, which you
-check into version control so everyone gets the same server:
+This entry is for you, and only in that directory. To have it in every
+directory:
+
+```bash
+claude mcp add --scope user ubx -- ubx mcp --serve ~/stacks/payments
+```
+
+To share it with your team, use `--scope project`. Claude Code writes a
+`.mcp.json` to the current directory, for you to commit:
+
+```bash
+claude mcp add --scope project ubx -- ubx mcp
+```
 
 ```json
 {
   "mcpServers": {
-    "ubx": { "command": "ubx", "args": ["mcp"] }
+    "ubx": { "type": "stdio", "command": "ubx", "args": ["mcp"], "env": {} }
   }
 }
 ```
 
-With no arguments, `ubx mcp` serves the stack whose root it is started
-in, and exits if that is not a stack root. To use it from anywhere else,
-name the stack: `ubx mcp --serve /home/you/stacks/payments`.
-
-A teammate who pulls a repo with `.mcp.json` already in it still has
-to approve the server once, the first time they run `claude`
-interactively in that project.
+Without `--serve`, ubx serves the stack in the directory where `claude`
+was started, and exits if that is not the root of a stack. That suits a
+repository that is one stack. Everyone who pulls the file has to approve
+the server once, the next time they run `claude` there.
 
 ## Verify
 
@@ -45,11 +53,31 @@ interactively in that project.
 claude mcp list
 ```
 
-`ubx` should show `✔ Connected`. Inside a session, `/mcp` lists the
-same thing along with `ubx`'s eight tools.
+`ubx` should be `Connected`. If it says that the folder is not trusted,
+start `claude` there once and confirm that you trust it. In a session,
+`/mcp` lists the eight tools.
+
+## Good to know
+
+**The approval link.** While Claude Code waits for your approval, it shows
+a short form of what Claude said, and the link can be missing. Press
+**Ctrl+O** to see the whole conversation. You can also ask for the plan
+only: "Make the plan, give me the approval link and stop there."
+
+**Permissions.** Claude Code asks before it uses a tool. You can allow all
+of ubx's tools. `apply` does nothing that you didn't approve on the page.
+
+**Closing Claude Code stops ubx.** Plans that wait for approval are lost.
+If a resource is being created, wait until that is done. Otherwise
+[nobody knows how it ended](/concepts/executor#a-create-with-an-unknown-result).
+
+**Variables.** ubx gets the environment of the shell you start `claude`
+in, so cloud credentials and [secrets](/concepts/secrets) that are set
+there reach it. After you change one, start a new session.
 
 ## See also
 
-- [MCP Server](/concepts/mcp-server)
+- [Your first approved change](/integrations/mcp)
+- [Run ubx on a remote machine](/integrations/mcp-remote)
 - [`ubx mcp`](/cli-reference/mcp)
-- [Connect an AI assistant](/integrations/mcp)
+- [MCP Server](/concepts/mcp-server)
