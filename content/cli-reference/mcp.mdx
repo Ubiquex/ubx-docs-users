@@ -260,6 +260,12 @@ not applied: nobody has approved this change yet, and nothing was changed. This 
 | `already_applied` | It was applied before, and nothing was done this time. |
 | `recorded` | There was nothing to apply. The approval wrote it down. |
 
+If you changed the version of a provider in the config after the plan was
+made, `apply` refuses it. The answer names both versions, and says to plan
+again or to
+[pin the old one again](/concepts/provider-acquisition#a-plan-is-held-to-its-version).
+The server reads the config when it starts, so this comes after a restart.
+
 It is safe to call `apply` again. What is done is not done twice, and a
 partly applied change goes on with the rest.
 
@@ -525,6 +531,9 @@ in it.
 
 With an `address`, `provider` is the source and version of the provider
 that the ledger recorded with the last change approved for that resource.
+For one of ubx's own providers, the source is its name in the config, and
+`schema` says where its schema comes from. An empty version means that an
+older ubx didn't record it.
 The config can name another version by now. An adopted resource has none
 until a change to it is approved, and a provider that the config names by
 path is not recorded.

@@ -133,6 +133,10 @@ make sure yourself that only one runs.
 
 ## Before anything is changed
 
+- The config has to pin the same version of each provider as when the
+  change was planned. If not, nothing is approved or applied, and no
+  provider is started. Plan again, or
+  [pin the old version again](/concepts/provider-acquisition#a-plan-is-held-to-its-version).
 - Every resource that is to be destroyed is read first. If one is not what
   you approved, [nothing is applied](/concepts/destroys#when-ubx-refuses).
 - A resource that is to be modified is read right before. If it changed

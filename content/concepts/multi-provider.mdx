@@ -38,17 +38,17 @@ way to guarantee they ship in the right order relative to each other.
 
 ## What this actually looks like
 
-Which provider handles a given resource is recorded on the resource
-itself, visible to a reviewer before they approve:
+The plan records which provider handles each resource, and its version.
+Whoever approves it sees both on the
+[approval page](/cli-reference/mcp#approve-or-decline):
 
-```bash
-ubx plan create_platform.go
+```text
+provider.source = "hashicorp/aws"
+provider.version = "6.54.0"
 ```
 
-```bash
-+ aws_db_instance.payments-db      create  (hashicorp/aws)
-+ helm_release.payments-migrator   create  (hashicorp/helm)
-```
+The output of `ubx plan` doesn't show them. They are in the plan's file
+under `.ubx/plans/`.
 
 At ship time, the executor maintains a real client per provider
 involved, dispatching each resource correctly, in the right dependency

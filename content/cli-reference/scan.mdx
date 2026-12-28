@@ -274,6 +274,21 @@ attribute and the provider returned no value for it, ubx lists that
 attribute as `not known`. An ordinary attribute that the provider doesn't
 return can come back just as ubx sent it, and a change to it is not seen.
 
+### After a change of the provider version
+
+A resource is read with the version of its provider that your config pins
+now. If the ledger recorded another one, the scan says so under what it
+found:
+
+```text
+drifted: payments.fake_widget.orders
+    ~ tags.env: "staging" -> "production"
+    read through version 1.5.0 of the provider. The ledger recorded 1.4.0, and the difference can come from that
+```
+
+Then look at the difference before you settle it. Perhaps nobody changed
+anything, and the new version only returns it in another way.
+
 ### `.ubx/sensitive.json`
 
 A ledger from an older ubx can hold a password as it was typed. When a

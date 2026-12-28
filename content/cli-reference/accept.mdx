@@ -86,6 +86,14 @@ local read, not a real provider round trip. Reverifying live state
 against the provider, by contrast, stays opt-in, since it costs a real
 network call.
 
+If the config pins another version of a provider than when the change was
+planned, accept refuses it. Plan again, or
+[pin the old version again](/concepts/provider-acquisition#a-plan-is-held-to-its-version).
+
+A proposal file from a newer ubx can have a field that yours doesn't know.
+It is refused, because ubx would record something else than what the file
+says. Upgrade ubx, and accept it then.
+
 A local acceptance says only that someone with this login ran the command.
 The [approval page](/cli-reference/mcp#approve-or-decline) of `ubx mcp`
 also records what the approver was shown. That page offers only the plans

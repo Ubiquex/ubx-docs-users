@@ -1,18 +1,11 @@
 ---
 title: "Provider Acquisition"
-description: "Fetching and verifying real provider binaries before they're ever trusted."
+description: "Where provider binaries come from, what is checked, and which version a plan is held to."
 ---
 
-Before ubx can talk to a real cloud, it needs the real provider binary
-that speaks that cloud's own protocol. Downloading and running an
-executable from the internet, without checking it, is exactly the kind
-of thing worth being careful about.
-
-## How it works
-
-A provider binary is downloaded from its real registry and its
-signature verified before it's ever launched. An unverified or tampered
-binary is refused outright, never silently trusted:
+ubx talks to a cloud through a provider, a program that speaks that
+cloud's protocol. Your config pins the version, and ubx downloads it when
+it first needs it:
 
 ```
 # .ubx/config.hcl
@@ -21,61 +14,86 @@ thirdparty_providers = {
 }
 ```
 
-Once acquired, that specific version is cached locally and reused across
-every stack on the same machine. A version pinned in your own config
-always resolves to the exact binary that version implies, never a
-substitute.
+A pinned version always resolves to exactly that version. It is kept in a
+cache on your machine, and every stack there uses the same copy.
 
-## The two things a provider pin controls
+## What is checked
 
-For providers ubx ships its own schemas for, there are two versions, and
-only one of them is yours to pin.
+A provider runs with your credentials, so ubx checks a download before it
+starts it for the first time:
 
-**The schema snapshot version is yours**, and it behaves exactly as above.
-`version = "4.0.0"` resolves to 4.0.0, always. It is part of what gets
-reviewed and recorded when you accept a proposal, so it never moves under
-you.
+- **One of Terraform's providers.** The checksum file has to carry a valid
+  signature by the key that the registry names, and the download has to
+  match its checksum.
+- **One of ubx's own.** The download has to match the checksum file of the
+  same release. That finds a damaged download. It doesn't prove who
+  published the release.
 
-**The binary that reads that snapshot is not.** Every snapshot records
-which build of ubx's provider server produced it, and ubx runs the newest
-release compatible with that record rather than that exact build. It never
-crosses a major version.
+A copy from a mirror directory (`UBX_PROVIDER_MIRROR`,
+`UBX_SCHEMA_MIRROR` or `UBX_DYNAMIC_PROVIDER_MIRROR`) is not checked. Set
+one only to a directory that you filled yourself.
 
-This matters when a bug is found in the server itself rather than in a
-schema. Without it, a fix cannot reach you until every published snapshot
-is regenerated and re-released, which is a version bump on work that
-changed no schema. Real example: a serialization bug that made a resource
-get created in the cloud and then fail on the way back was fixed and
-released within the hour, and could not have reached a single stack,
-because every published snapshot named an older build.
+## A plan is held to its version
 
-If you need a byte-identical rebuild of an earlier run, set
-`UBX_PROVIDER_DYNAMIC_EXACT=1` and ubx runs precisely the build each
-snapshot records. Either way the exact binary that ran is recorded in the
-proposal, in `resolution.inputs` of
-[its file](/concepts/audit-surface#without-an-assistant).
+A plan records the provider of each resource that it changes, with the
+version that your config pins. The approval page shows both. If the config
+pins another version when the change is approved on the command line or
+applied, ubx refuses before it starts a provider:
 
-## Why skipping verification would be a real risk
+```text
+the stack pins another version of a provider than this proposal was made with: provider "aws"
+  is pinned to ubiquex/aws 4.1.0 now, and was pinned to ubiquex/aws 4.0.0 then. Plan the
+  change again and have that approved, or pin ubiquex/aws 4.0.0 again
+```
 
-A provider binary is a real, running executable with real access to
-your credentials and your infrastructure. Trusting a download without
-checking its signature means trusting that nothing between the registry
-and your machine ever tampered with it, a real, avoidable risk for
-something with that much reach.
+`ubx accept`, `ubx ship` and the `apply` tool all do this. A plan from an
+older ubx can have an empty version. That means that it was not recorded,
+and the change is applied with the version that you pin now.
 
-## What this actually looks like
+`ubx mcp` reads the config when it starts. Restart it after you change a
+version.
 
-The verified binary's own checksum is recorded alongside the
-observations it produces, in `resolution.inputs` of the proposal. No tool
-and no command shows the checksum. It is in
-[the file of the proposal](/concepts/audit-surface#without-an-assistant).
+## ubx's own providers
 
-The `state` tool gives the source and version of the provider that the
-ledger recorded with the last change approved for a resource. It can be
-another version than the one your config names now.
+For a provider under `providers`, there are two versions, and only one of
+them is yours to pin.
 
-## Why it matters
+**The schema snapshot is yours.** `version = "4.0.0"` is the version of the
+snapshot. It says which resource types there are and what they take. This
+is the version that a plan records.
 
-Every real cloud call ubx makes goes through a binary that was
-downloaded once, verified once, and never silently substituted, giving
-the whole chain of trust a real, checkable foundation underneath it.
+**The program that reads it is not.** It is called `ubx-provider-dynamic`.
+Each snapshot names the build that made it, and ubx runs the newest release
+with the same major version. So a fix in the program reaches you without a
+new snapshot. A plan doesn't name the version of the program, and ubx
+doesn't refuse a change because of it.
+
+The record of the apply says which one ran:
+
+```bash
+jq .provider_programs ledger/applies/*.apply.json
+```
+
+```json
+{
+  "aws": {
+    "program": "ubx-provider-dynamic",
+    "version": "1.3.0"
+  }
+}
+```
+
+If it came from a mirror or was built from a local checkout, `note` says
+so. Set `UBX_PROVIDER_DYNAMIC_EXACT=1` to run exactly the build that the
+snapshot names.
+
+## Which version was used
+
+- The `state` tool gives the provider and version that the ledger recorded
+  with the last change approved for a resource. For one of ubx's own, the
+  source is the name in your config, and `schema` is where the snapshot
+  comes from. Your config can pin another version by now.
+- A scan reads with the version that you pin now. If the ledger recorded
+  another one, the scan says so, because
+  [the difference can come from that](/cli-reference/scan#after-a-change-of-the-provider-version).
+- The rest is in [the files of the ledger](/concepts/audit-surface#without-an-assistant).
