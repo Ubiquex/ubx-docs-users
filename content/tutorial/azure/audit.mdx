@@ -12,15 +12,30 @@ own real history back.
 ubx stats --stack payments
 ```
 
-```bash
+```text
 ubx stats: 2 proposal(s) total
 
 By kind:
   change: 1
   drift_adopt: 1
 
-Signed-flow drift resolution: 100% (1 of 1 surfaced drift(s) resolved)
+Acceptance method:
+  local: 2 (100%)
+
+Drift resolution: 0% (0 of 1 surfaced drift(s) resolved -- 0 adopted/superseded, 0 reverted, 1 still open)
+  (measures drift THIS LEDGER has a record of -- a drift never scanned,
+  or scanned and never accepted, leaves no trace for an offline fold to find)
+
+Attribution coverage: 100% (1 of 1 drift_adopt proposal(s) carry a real actor)
+
+Mean time-to-decision: 4m12s (1 sample(s))
+
+Drift by stack:
+  payments: 1
 ```
+
+The one drift counts as open, although you kept the change. It stays open
+until the resource drifts again, or somebody undoes the change.
 
 ## Who set a value
 

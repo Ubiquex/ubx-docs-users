@@ -21,8 +21,9 @@ In ubx, every real change you make gets written down as a **proposal**,
 a permanent record answering three questions: what changed, why, and how
 it was approved. Somebody looked at the change, and typed `yes` or pressed
 **Approve** on the [approval page](/cli-reference/mcp#approve-or-decline),
-the same way you'd approve a pull request before it merges. That's what
-"signed" means here.
+the same way you'd approve a pull request before it merges. ubx writes
+down that it was approved, when and how. It doesn't
+[sign](/concepts/verification#what-it-cant-see) that record.
 
 Every time you make a change, a new proposal gets added. Nothing ever
 replaces an older one. If you ship five changes to the same resource

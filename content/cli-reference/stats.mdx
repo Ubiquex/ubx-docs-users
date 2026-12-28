@@ -3,11 +3,10 @@ title: "ubx stats"
 description: "Decision-flow metrics, computed entirely from the ledger itself."
 ---
 
-Real numbers about how your team actually uses signed proposals, never
-asserted from outside, computed by folding your own ledger. What
-fraction of drift gets resolved through the real, reviewed flow instead
-of quietly ignored, how long decisions actually take, how much of your
-drift carries real attribution.
+Numbers about how your team uses proposals, computed from your own
+ledger. What fraction of drift gets resolved through the real, reviewed
+flow instead of quietly ignored, how long decisions actually take, how
+much of your drift carries real attribution.
 
 ## Usage
 
@@ -21,7 +20,7 @@ ubx stats [flags]
 ubx stats
 ```
 
-```bash
+```text
 ubx stats: 94 proposal(s) total
 
 By kind:
@@ -34,13 +33,16 @@ Acceptance method:
   local: 90 (96%)
   pr_merge (removed method): 4 (4%)
 
-Signed-flow drift resolution: 100% (14 of 14 surfaced drift(s) resolved -- 10 adopted/superseded, 4 reverted, 0 still open)
+Drift resolution: 80% (8 of 10 surfaced drift(s) resolved -- 4 adopted/superseded, 4 reverted, 2 still open)
   (measures drift THIS LEDGER has a record of -- a drift never scanned,
   or scanned and never accepted, leaves no trace for an offline fold to find)
 
 Attribution coverage: 80% (8 of 10 drift_adopt proposal(s) carry a real actor)
 
 Mean time-to-decision: 4m12s (14 sample(s))
+
+Drift by stack:
+  payments: 14
 ```
 
 ## Flags
@@ -62,6 +64,9 @@ Mean time-to-decision: 4m12s (14 sample(s))
 </ResponseField>
 
 ## Notes
+
+A change that you kept counts as open until the resource drifts again or
+somebody undoes the change.
 
 Every metric is named honestly for what it can and can't measure. Drift
 resolution only ever counts drift *this ledger has a record of*, a drift

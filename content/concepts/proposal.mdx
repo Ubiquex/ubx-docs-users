@@ -1,6 +1,6 @@
 ---
 title: "The Proposal"
-description: "The signed, hashed unit of change ubx records."
+description: "The typed, hashed unit of change ubx records."
 ---
 
 Every entry in [the ledger](/concepts/ledger) needs a real, fixed shape,
@@ -14,11 +14,12 @@ representing exactly one real decision.
 A proposal answers a handful of specific questions, always in the same
 place: what changed (`delta`), why (`intent`), what it was checked
 against (`resolution`), how expensive it is (`cost_delta` and
-`blast_radius`), and, once someone approves it, who signed off and how
-(`acceptance`).
+`blast_radius`), and, once someone approves it, how, when and by whom,
+as far as ubx knows (`acceptance`).
 
 A proposal's own identity, its `id`, isn't a number you or ubx picks. It's
-the SHA-256 hash of the proposal's own content. That has a real,
+the SHA-256 hash of the proposal's own content. `acceptance` is not part of
+it, because the ID is what gets approved. That has a real,
 practical consequence: two people who independently write the exact same
 change end up with the exact same ID, because the ID is entirely
 determined by what's actually in the file.
@@ -66,8 +67,9 @@ accepted 45f63ce10849... (stack payments)
 ```
 
 That single line means the proposal's hash was computed, its
-`acceptance` field was filled in with a real signature, and it was
-appended to the ledger, permanently.
+`acceptance` field was filled in with the time, the method `local` and the
+name of your operating system's user, and it was appended to the ledger,
+permanently.
 
 ## Why it matters
 

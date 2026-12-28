@@ -1,6 +1,6 @@
 ---
 title: "Multi-Provider Stacks"
-description: "One signed proposal can span more than one provider binary."
+description: "One proposal can span more than one provider binary."
 ---
 
 Real infrastructure often spans more than one system, an AWS-hosted
@@ -32,14 +32,14 @@ hand.
 
 Splitting a genuinely connected change into separate proposals, one for
 the AWS half, one for the Helm half, loses the fact that they belong to
-the same real decision. You'd lose one review, one signature, one
+the same real decision. You'd lose one review, one approval, one
 blast-radius number covering the whole real change, and you'd have no
 way to guarantee they ship in the right order relative to each other.
 
 ## What this actually looks like
 
 Which provider handles a given resource is recorded on the resource
-itself, visible to a reviewer before they sign:
+itself, visible to a reviewer before they approve:
 
 ```bash
 ubx plan create_platform.go
@@ -57,5 +57,5 @@ order, regardless of how many different providers the proposal touches.
 ## Why it matters
 
 Infrastructure that's actually one connected decision gets reviewed and
-signed as one connected decision, even when it spans more than one real
+approved as one connected decision, even when it spans more than one real
 provider.

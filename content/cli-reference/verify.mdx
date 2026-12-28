@@ -3,12 +3,12 @@ title: "ubx verify"
 description: "Independently re-verify the entire ledger's chain integrity, offline."
 ---
 
-This is the auditor's command, the one that makes "independently
-verifiable" a real, checkable claim instead of a slogan. It re-checks
-everything without trusting a single already-computed value: every
-proposal's own hash against its own ID, every parent link, every sealed
-apply record, every redacted marker's real shape. Loopback acceptances
-need nothing extra: it re-checks them from the ledger alone.
+This is the auditor's command. It looks for proposals that were edited
+after they were approved. It re-checks everything without trusting a
+single already-computed value: every proposal's own hash against its own
+ID, every parent link, every sealed apply record, every redacted marker's
+real shape. Loopback acceptances need nothing extra: it re-checks them
+from the ledger alone.
 
 If your ledger is older than ubx v0.1.0, run it once after the upgrade.
 
@@ -32,16 +32,19 @@ chain: intact
 acceptance: 3 re-derived, 44 convenience-tier (local), 0 inconclusive
 ```
 
-A broken link:
+Somebody edited the first of three proposals:
 
 ```bash
 ubx verify
 ```
 
 ```bash
-verify: 47 proposal(s) checked
-  8224643bbbc5...: hash_mismatch -- recomputed hash does not match parent reference
-chain: BROKEN (1 finding(s), see above)
+verify: 3 proposal(s) checked
+  a4fd81e4d9c5775150d492cd3d5da51b7a70d5d5ec93ca32ff311a913c69fc70: hash_mismatch -- recomputed content hash 80271f12e65a39d0eb1cc2214d00840458572d3c0726609a6c56c9a039b8f988 does not match its own id
+  ca2ab797fe42477d45ecd9aef76a7a93579ff425611f87b1c8e3edb271f25283: tainted_descendant -- this proposal's own hash checks out, but it extends a chain that already contains a tampered proposal
+  07e2463d461fd84173a61ade68351bf865ab717eefdbd434d651a18258163e28: tainted_descendant -- this proposal's own hash checks out, but it extends a chain that already contains a tampered proposal
+chain: BROKEN (3 finding(s), see above)
+acceptance: 0 re-derived, 3 convenience-tier (local), 0 inconclusive
 ```
 
 A loopback acceptance that checks out:
@@ -89,6 +92,9 @@ verify: 0 chain finding(s), 1 acceptance re-derivation(s) failed -- see above
 
 
 ## Notes
+
+Nothing in the ledger is signed, so there are changes to it that this
+command [can't see](/concepts/verification#what-it-cant-see).
 
 Run it with a ubx that is at least as new as the newest one that wrote to
 the ledger. An older one can call a chain broken that is fine.

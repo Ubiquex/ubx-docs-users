@@ -49,14 +49,19 @@ Secrets are the exception. You approve the
 ## Where it ends
 
 ubx can't tell who sits at your machine. An approval on the page says that
-someone at the machine approved, and names nobody.
+someone at the machine approved, and names nobody. Nor is an approval
+signed. It is an entry in the ledger, and whoever can write to the ledger's
+files [can change it](/concepts/verification#what-it-cant-see).
+
+ubx doesn't stop an assistant that has cloud credentials and a shell from
+calling the cloud itself: what it gives you is a record of the approval of
+every change that is made through ubx.
 
 A program that can run commands on your machine can do what you can do
-there. It could type `yes` into `ubx ship` too, or change your cloud
-directly. If your assistant can run any command without asking you, the
-boundary is only as good as the permissions you gave it. Don't let it run
-`ubx ship` and `ubx accept` by itself, and keep the cloud credentials out
-of its reach. [ubx on a remote machine](/integrations/mcp-remote) helps
+there. It could type `yes` into `ubx ship` too. If your assistant can run
+any command without asking you, the boundary is only as good as the
+permissions you gave it. Don't let it run `ubx ship` and `ubx accept` by
+itself, and keep the cloud credentials out of its reach. [ubx on a remote machine](/integrations/mcp-remote) helps
 with that.
 
 ## See also

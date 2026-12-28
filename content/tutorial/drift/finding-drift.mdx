@@ -42,7 +42,7 @@ ubx scan --stack payments --propose both
 ```text
 Drift found  payments.aws_sqs_queue.pipeline-events
 
-  drift_adopt   8224643bbbc5     record-only · records reality as signed
+  drift_adopt   8224643bbbc5     record-only · records what is there now
       ~ 1 attribute(s) changed: message_retention_seconds
   drift_revert  c53c22fa7e10     restores the ledger's own recorded state
       ~ 1 attribute(s) changed: message_retention_seconds
@@ -57,8 +57,8 @@ you.
 ## What you just did
 
 You caused a real, honest gap between the ledger and reality, found it
-with a real scan, and got two real, ready-to-sign proposals representing
-the two legitimate responses.
+with a real scan, and got two proposals, one for each
+way to settle it. Neither is approved yet.
 
 ## Next
 
