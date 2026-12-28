@@ -80,9 +80,13 @@ work, and the approval links would not.
 ## Approve through the tunnel
 
 Ask for a change as usual. The link starts with `http://127.0.0.1:7777/`.
-Open it in the browser **on your own machine**. The assistant may tell you
-to open it on the machine that runs ubx, because ubx doesn't know about
-the tunnel. Both show the same page.
+Open it in the browser **on your own machine**. ubx doesn't know about the
+tunnel, so the assistant may also name the machine that runs ubx. Both
+show the same page.
+
+Some assistants, such as [Claude Code](/integrations/mcp-claude-code#good-to-know),
+offer to open the page for you. That works here too: the assistant runs on
+your machine, so it opens your own browser, and the tunnel does the rest.
 
 **The port has to be the same on both sides.** The page answers only to
 the address it was started with. If you forward port 8888 to 7777, the

@@ -113,7 +113,8 @@ The answer:
 ```
 
 `render` is exactly what the approval page will show you. `next` tells the
-assistant what to do: give you the link, and then call `apply`.
+assistant what to do: give you the link, and then call `apply`, which has
+the page opened for you [if your client can do that](#apply).
 
 Nothing has changed at this point, and nothing is in the ledger. Up to 20
 plans of a stack can wait at the same time. One more drops the oldest.
@@ -171,6 +172,22 @@ those with [`ubx ship`](/cli-reference/ship) or
 right after it gave you the link. The call then waits up to 45 seconds for
 your answer.
 
+**Nobody has opened the page yet.** If your client can open links for an
+MCP server, it asks you whether to open the page. The question has the name
+of the stack and the first 200 characters of the plan's summary, which the
+assistant wrote. Your answer to it approves nothing and declines nothing.
+If you say no, `apply` stops waiting, and the plan stays where it is.
+
+If your client can't open links, the first `apply` doesn't wait. It tells
+the assistant to give you the link and to call again:
+
+```text
+not applied: nobody has opened the approval page yet, and this client can't open it for the
+  human, so this call does not wait. Nothing was approved, declined or changed, and the plan
+  is still waiting. Write this link in your message to the human now, and say what the change
+  does: http://127.0.0.1:35737/approve/payments/60e255d35a272196568ad554058aebbffb294eab7aee7c40cc7fb2212133bba8. …
+```
+
 **You approve.** The change is applied at once:
 
 ```json
@@ -201,8 +218,8 @@ not applied: the human declined this change on the approval page. Nothing was ch
 ```
 
 **You don't answer in time.** Nothing is changed, and the assistant can
-call `apply` again to go on waiting. After three calls it should stop and
-ask you:
+call `apply` again to go on waiting. After three such calls it should stop
+and ask you:
 
 ```text
 not applied: nobody has approved this change yet, and nothing was changed. This call waits

@@ -36,6 +36,11 @@ tools: `stacks`, `state`, `schema`, `why`, `history`, `scan`, `plan` and
 
 ## Good to know
 
+**It opens the approval page.** VS Code 1.107 and later can open a link
+that an MCP server asks for. When a plan needs your approval, it asks you
+first. Saying yes opens the page and approves nothing. An older version
+doesn't ask, and the link is in the chat.
+
 **Closing VS Code stops ubx.** Plans that wait for approval are lost.
 Don't close it while a resource is being created, or
 [nobody knows how it ended](/concepts/executor#a-create-with-an-unknown-result).

@@ -59,10 +59,17 @@ start `claude` there once and confirm that you trust it. In a session,
 
 ## Good to know
 
-**The approval link.** While Claude Code waits for your approval, it shows
-a short form of what Claude said, and the link can be missing. Press
-**Ctrl+O** to see the whole conversation. You can also ask for the plan
-only: "Make the plan, give me the approval link and stop there."
+**It opens the approval page.** When a plan needs your approval, Claude
+Code asks whether it may open the page, and shows the address. **Accept**
+opens it in your browser and approves nothing. **Decline** leaves it
+closed, and Claude gives you the link instead. This needs Claude Code
+2.1.287 or later.
+
+An older version doesn't ask. It also shows only a short form of what
+Claude said while it waits, so the link can be missing. Press **Ctrl+O**
+to see the whole conversation, or wait until Claude stops and shows you
+the link. With `claude -p` nobody can be asked, and the answer ends with
+the link.
 
 **Permissions.** Claude Code asks before it uses a tool. You can allow all
 of ubx's tools. `apply` does nothing that you didn't approve on the page.

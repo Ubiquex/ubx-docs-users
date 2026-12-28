@@ -73,25 +73,36 @@ Start `claude` in the same directory, and ask:
 
 ```text
 Use ubx to create a widget called orders, tagged env=staging.
-Make the plan, give me the approval link and stop there.
 ```
 
 Claude Code asks before it uses a tool for the first time. You can allow
 all of ubx's tools. None of them can approve a change.
 
-Claude looks at the stack, makes a plan, and gives you a link like this
-one:
+Claude looks at the stack and makes a plan. Then Claude Code asks whether
+it may open a page for you:
 
 ```text
-http://127.0.0.1:35017/approve/payments/853dca39bcbd0f72e9bcd24ba8722ea50a4cf3b9328cc5e1156d3b4fc44770ec
+MCP server “ubx” wants to open a URL
+Stack payments has a change for you to approve or decline.
+The agent says: Create a widget named orders, tagged env=staging.
+Opening the page approves nothing.
+http://127.0.0.1:41683/approve/payments/af86d77f1121b381ff6b664e009080620098d5a57f3dd1ed009810dfc741919c
+❯ Accept    Decline
 ```
 
-Nothing has been created yet.
+Choose **Accept**. That only opens the page in your browser. Nothing is
+approved by it, and nothing has been created yet.
+
+<Note>
+  Claude Code can do this from version 2.1.287 on. If you see no such
+  question, or your browser doesn't open, use the link itself. Claude
+  gives it to you when it stops waiting. **Ctrl+O** shows it earlier, with
+  the rest of what Claude said.
+</Note>
 
 ## Read it and approve it
 
-Open the link in a browser on the same machine. The page shows the change
-itself:
+The page shows the change itself:
 
 ```text
 This change creates 1, modifies 0 and destroys 0 resource(s).
@@ -111,26 +122,23 @@ nobody checked it. Go by the change, not by the description.
 Press **Approve this change**. If you don't want the change, press
 **Decline** instead. You can give a reason, and Claude gets to read it.
 
-## Let it apply the change
+## See it applied
 
-Tell Claude that you approved it. It calls `apply`, and reports something
-like this:
+Go back to Claude Code. You don't have to say anything. It was waiting for
+your answer, the question about the page is gone, and Claude reports
+something like this:
 
 ```text
-The orders widget now exists. You approved the plan, and it was applied
-straight away without errors.
+The orders widget now exists in the payments stack, tagged env=staging.
+You approved the plan on the approval page, and the apply succeeded.
 ```
 
-Next time you can leave out "and stop there". Claude then waits for you
-while you read, and goes on as soon as you approve, without a word from
-you.
+Claude doesn't wait forever. If you take longer than about a minute, it
+may stop, show you the link, and ask you to say when you are done. The
+plan is still there. Approve it, and tell Claude.
 
-<Note>
-  While Claude Code waits, it shows only a short form of what Claude said,
-  and the link can be missing from it. Press **Ctrl+O** to see the whole
-  conversation with the link in it. If you don't answer, Claude stops
-  waiting after about two minutes and shows you the link.
-</Note>
+If you choose **Decline** in Claude Code, only the page stays closed. The
+plan is neither approved nor declined, and Claude gives you the link.
 
 ## Ask who approved it
 
