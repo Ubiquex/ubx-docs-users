@@ -9,9 +9,13 @@ scan every resource a stack's ledger already tracks, bulk-onboard from a
 Terraform state file, or discover resources directly from the cloud with
 no state file at all.
 
-Whatever it finds, adoption or drift, it never applies anything. It
-writes a proposal. For a single resource or a stack it also saves it to
-the plan store, and prints the `ubx ship` command for it.
+A scan of what the ledger holds only looks. It shows what differs and
+saves nothing. To settle a difference, scan with `--propose`. That saves a
+plan, and prints the `ubx ship` command for it.
+
+A resource that the ledger doesn't hold can only be adopted, so the modes
+that find one make a proposal without `--propose`. No scan ever changes a
+resource.
 
 ## Usage
 
@@ -30,15 +34,36 @@ ubx scan --stack payments
 ```
 
 ```text
+drifted: payments.fake_widget.orders
+    ~ tags.env: "staging" -> "production"
+    attribution: not known (ubx has no audit log to read for this provider)
+    next: ubx scan --stack payments --type fake_widget --name orders --propose adopt  (to keep this. Or --propose revert, to undo it)
+
+1 resource(s) scanned, 1 drifted
+```
+
+The left value is the ledger's, and the right one is live. A sensitive
+value is shown as `(redacted)`.
+
+Making plans to settle it, one to keep the change and one to undo it:
+
+```bash
+ubx scan --stack payments --propose both
+```
+
+```text
 Drift found  payments.fake_widget.orders
 
-  drift_adopt   3b4e77d6eeda     record-only · records reality as signed
+  drift_adopt   222655c8179c     record-only · records reality as signed
+      ~ 1 attribute(s) changed: tags.env
+      attribution: not known (ubx has no audit log to read for this provider)
+  drift_revert  dd1a2fcd934a     restores the ledger's own recorded state
       ~ 1 attribute(s) changed: tags.env
 
-  saved to plan store            next: ubx ship 3b4e77d6eeda
+  saved to plan store            next: ubx ship 222655c8179c  (or dd1a2fcd934a)
 
 
-1 resource(s) scanned, 1 drifted, 1 proposal(s) saved
+1 resource(s) scanned, 1 drifted, 2 proposal(s) saved
 ```
 
 Bulk onboarding from a real state file:
@@ -66,8 +91,8 @@ ubx scan --discover --tag team=payments --stack payments
   Scan exactly one resource. Omit both to walk every resource the stack's ledger already tracks.
 </ResponseField>
 
-<ResponseField name="--propose" type="string" default="adopt">
-  On drift, which resolution to generate: `adopt`, `revert`, or `both` (default `adopt`).
+<ResponseField name="--propose" type="string">
+  Save a plan for each resource that drifted: `adopt` has the ledger record what is there, `revert` puts back what the ledger has, and `both` makes the two. Without it, a scan only looks.
 </ResponseField>
 
 <ResponseField name="--all">
@@ -111,12 +136,13 @@ ubx scan --discover --tag team=payments --stack payments
 </ResponseField>
 
 <ResponseField name="--no-attribution">
-  Skip audit-log attribution for this scan.
+  Don't look in the audit log for who made a change.
 </ResponseField>
 
 <ResponseField name="--lookup" type="string" default="{}">
   JSON object identifying the resource to the provider, for a
-  single-resource scan.
+  single-resource scan. You need it for a resource that the ledger doesn't
+  hold. For one that it holds, ubx uses the lookup that the ledger recorded.
 
   The attributes vary by resource type, and are frequently not `id`. An
   `aws_sqs_queue` is identified by its `queue_url`; an
@@ -148,11 +174,11 @@ ubx scan --discover --tag team=payments --stack payments
 </ResponseField>
 
 <ResponseField name="--out / --out-dir" type="string">
-  Write generated proposal(s) to a file or directory instead of stdout.
+  Write generated proposal(s) to a file or directory too.
 </ResponseField>
 
 <ResponseField name="--json">
-  Emit JSON (single-resource scan only).
+  Emit one JSON document, for a stack or for a single resource. With `--propose`, for a single resource only. See [below](#in-a-script).
 </ResponseField>
 
 <ResponseField name="--full-hashes">
@@ -165,10 +191,18 @@ ubx scan --discover --tag team=payments --stack payments
 
 ## Notes
 
-A never-seen-before resource always generates an adoption proposal,
-`--propose` has no effect there, there's nothing recorded yet to revert
-to. For an already-tracked resource with real drift, `--propose both`
-drafts adopt and revert side by side, so the choice stays yours.
+### One resource
+
+With `--type` and `--name`, it depends on whether the ledger holds the
+resource:
+
+- **It does.** The scan only looks, unless you give `--propose`.
+- **It doesn't.** With a `--lookup` that finds the resource, ubx saves a
+  proposal to adopt it. `--propose` has no effect, because there is nothing
+  recorded that could be put back. Without `--lookup` you get an error, so a
+  mistyped name never makes a plan.
+- **It was destroyed.** The scan looks where the resource was, and says
+  whether something is there.
 
 A proposal from `ubx scan` is shipped with [`ubx ship`](/cli-reference/ship)
 like any other. An adoption and a `drift_adopt` only write to the ledger.
@@ -184,19 +218,54 @@ The exit code says what a scan found:
 | `1` | Something changed outside ubx, or a resource was found that the ledger doesn't have. |
 | `2` | An error, or a resource that couldn't be read, such as one that was deleted. This wins over `1`. |
 
-A scan of a whole stack that finds drift saves a plan for each drifted
-resource in `.ubx/plans`. A later `ubx ship` without a hash offers the
-newest plan there, and ships it if `--yes` is given. **So don't scan and
-ship in the same checkout.** Give the job its own, or scan a copy:
+A scan without `--propose` saves no plan, so a job can scan and ship in the
+same checkout. With `--json` it prints what the
+[`scan` tool](/cli-reference/mcp#find-and-settle-drift) answers:
 
 ```bash
-cp -r . ../scan-copy
-ubx scan --stack payments --ledger-dir ../scan-copy
+ubx scan --stack payments --json
 ```
 
-A scan that finds nothing saves nothing, and neither does a scan of one
-resource with `--json`. There is no JSON for a whole stack on the command
-line. The `scan` tool of `ubx mcp` has that.
+```json
+{
+  "format": 1,
+  "stack": "payments",
+  "resources": [
+    {
+      "address": "payments.fake_widget.orders",
+      "status": "drifted",
+      "diff": [
+        {
+          "path": "tags.env",
+          "before": "staging",
+          "after": "production"
+        }
+      ],
+      "attribution": {
+        "result": "no_audit_log",
+        "detail": "ubx has no audit log to read for a provider that the stack configures by path, so nothing was looked up. Who made this change is not known, and that says nothing about whether anyone is on record"
+      }
+    }
+  ],
+  "summary": {
+    "total": 1,
+    "clean": 0,
+    "drifted": 1,
+    "not_found": 0,
+    "unmanaged": 0,
+    "unreadable": 0
+  }
+}
+```
+
+`status` is `clean`, `drifted`, `not_found`, `unmanaged` or `unreadable`.
+`unmanaged` is something found where a destroyed resource was.
+
+**A fresh clone has no `.ubx/salt`**, because it is not in version control.
+Without it ubx can't compare sensitive values, and a scan lists them as
+`not known`. To compare them in a CI job, give the job that file, and treat
+it as a secret. Without the file, `--propose` takes every one of them for
+changed.
 
 ### What `clean` covers
 

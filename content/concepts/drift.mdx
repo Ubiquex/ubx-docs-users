@@ -18,22 +18,17 @@ ubx scan --stack payments
 ```
 
 ```text
-Drift found  payments.fake_widget.orders
+drifted: payments.fake_widget.orders
+    ~ tags.env: "staging" -> "production"
+    attribution: not known (ubx has no audit log to read for this provider)
+    next: ubx scan --stack payments --type fake_widget --name orders --propose adopt  (to keep this. Or --propose revert, to undo it)
 
-  drift_adopt   fef6766663b2     record-only · records reality as signed
-      ~ 1 attribute(s) changed: tags.env
-      attribution: not known (ubx has no audit log to read for this provider)
-
-  saved to plan store            next: ubx ship fef6766663b2
-
-
-1 resource(s) scanned, 1 drifted, 1 proposal(s) saved
+1 resource(s) scanned, 1 drifted
 ```
 
-Neither of them changes a resource. The command does save a plan for
-keeping what it found, which does nothing until you ship it.
+Neither of them changes a resource or saves a plan.
 
-To look for drift from a script, use the [exit code](/cli-reference/scan#in-a-script).
+A script can use the [exit code, or `--json`](/cli-reference/scan#in-a-script).
 
 ## Two answers
 
@@ -69,12 +64,16 @@ assistant applies the plan after you approved.
 ```text
 Drift found  payments.fake_widget.orders
 
-  drift_adopt   e23fd6470f42     record-only · records reality as signed
+  drift_adopt   222655c8179c     record-only · records reality as signed
       ~ 1 attribute(s) changed: tags.env
-  drift_revert  57eb63d6668d     restores the ledger's own recorded state
+      attribution: not known (ubx has no audit log to read for this provider)
+  drift_revert  dd1a2fcd934a     restores the ledger's own recorded state
       ~ 1 attribute(s) changed: tags.env
 
-  saved to plan store            next: ubx ship e23fd6470f42  (or 57eb63d6668d)
+  saved to plan store            next: ubx ship 222655c8179c  (or dd1a2fcd934a)
+
+
+1 resource(s) scanned, 1 drifted, 2 proposal(s) saved
 ```
 
 `drift_adopt` keeps the change, and `drift_revert` undoes it. Shipping a

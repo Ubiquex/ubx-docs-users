@@ -27,6 +27,15 @@ both values, the ledger's and the live one. It can also
 page does it by hand.
 
 ```bash
+ubx scan --stack payments
+```
+
+This only looks. It shows `message_retention_seconds` with the ledger's
+value and the live one, and saves nothing.
+
+## Make the proposals
+
+```bash
 ubx scan --stack payments --propose both
 ```
 

@@ -42,7 +42,8 @@ in the tools only. This is what a terminal has:
 
 - [`ubx verify`](/cli-reference/verify) checks a ledger from start to end.
 - [`ubx scan`](/cli-reference/scan) says whether the live resources still
-  match it. Its exit code is for [scripts](/cli-reference/scan#in-a-script).
+  match it, and what differs. A [script](/cli-reference/scan#in-a-script)
+  can use its exit code or `--json`.
 - [`ubx stats`](/cli-reference/stats) counts proposals and says how drift
   was settled.
 - [`ubx plan`](/cli-reference/plan) shows what your program or intent file

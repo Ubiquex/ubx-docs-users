@@ -15,7 +15,8 @@ ubx ship [hash] [flags]
 
 `hash` is the ID that `ubx plan` printed, or the start of it. Without one,
 ubx takes the latest plan of the current stack, and shows which one that
-is.
+is before you confirm it. With `--yes` nobody is asked, so there you have to
+give the hash.
 
 - **A plan** is shown to you once more, and you type `yes`. That is your
   approval, and ubx writes it to the ledger. Then it applies the change.
@@ -57,7 +58,7 @@ ubx ship f92fcb12e3fe --confirm-destroys
 </ResponseField>
 
 <ResponseField name="--yes">
-  Skip the `yes` prompt, for CI and scripts. Required without a terminal. It doesn't cover `--confirm-create-again`.
+  Skip the `yes` prompt, for CI and scripts. Required without a terminal. It needs the hash of the plan. It doesn't cover `--confirm-create-again`.
 </ResponseField>
 
 <ResponseField name="--confirm-create-again" type="list(string)">
