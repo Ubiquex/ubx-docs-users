@@ -58,14 +58,13 @@ ubx addresses --stack payments
 ```bash
 payments.aws_sqs_queue.pipeline-events
   provider: ubiquex/aws@1.0.0
-  @payments.aws_sqs_queue.pipeline-events.id (always present)
-  @payments.aws_sqs_queue.pipeline-events.arn (computed, known after ship)
-  @payments.aws_sqs_queue.pipeline-events.message_retention_seconds (always present)
+  {"$cross": {"ledger_dir": "/srv/ubx/payments", "to": "payments.aws_sqs_queue.pipeline-events.arn"}} (computed, known after ship)
+  {"$cross": {"ledger_dir": "/srv/ubx/payments", "to": "payments.aws_sqs_queue.pipeline-events.id"}} (computed, known after ship)
+  {"$cross": {"ledger_dir": "/srv/ubx/payments", "to": "payments.aws_sqs_queue.pipeline-events.message_retention_seconds"}} (always present)
 ```
 
-Every attribute already formatted as the literal `@...` form you'd
-paste directly into a document or diagram, if another stack ever needs
-to reference this queue.
+Each attribute is written as the `$cross` that another stack's change
+uses to refer to it. Paste it in place of a value.
 
 ## Independent full-chain verification
 

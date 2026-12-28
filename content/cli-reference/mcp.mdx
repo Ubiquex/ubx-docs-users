@@ -97,7 +97,30 @@ A change looks like this:
 `op` is `create` or `modify`. To destroy something, `change` takes a list
 of addresses in `destroys`. Nothing is destroyed because it was left out.
 
-The answer:
+A value can come from another resource. `$ref` takes one from the same
+stack, and `$cross` from another stack that is served:
+
+```json
+{ "tags": { "vpc": { "$ref": { "to": "payments.fake_widget.main-vpc.id" } } } }
+```
+
+```json
+{ "tags": { "vpc": { "$cross": { "ledger_dir": "/srv/ubx/network", "to": "network.fake_widget.vpc.id" } } } }
+```
+
+Anything that looks like one of these and isn't written this way is
+refused, and the answer has the right form:
+
+```text
+plan: resolve: malformed reference: payments.fake_widget.app: tags.vpc: ubx can't read this
+  $ref: it has to be an object with "to" in it. Write
+  {"$ref": {"to": "payments.fake_widget.main-vpc.id"}}
+```
+
+The `$ref` of an OpenAPI or JSON Schema document, such as
+`"#/components/schemas/Pet"`, isn't touched.
+
+The answer to a plan:
 
 ```json
 {

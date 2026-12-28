@@ -1,14 +1,13 @@
 ---
 title: "ubx addresses"
-description: "A copy-pasteable inventory of every referenceable address in a stack, ready for @cross."
+description: "Every address in a stack, with the $cross that refers to each of its attributes."
 ---
 
-Writing a `@stack.type.name.attribute` cross-stack reference by hand
-means knowing the neighbor's exact address and exactly which attributes
-it actually exposes. `ubx addresses` removes the guesswork, it lists
-every real address a stack's ledger holds, each attribute already
-formatted as the literal `@...` form you'd paste into a document or
-diagram.
+To use a value of another stack in a change, you need its ledger, the
+exact address, and the name of the attribute. `ubx addresses` lists every
+address a stack's ledger holds. Each attribute is written as the `$cross`
+that refers to it, ready to paste into an intent file in place of a
+value.
 
 ## Usage
 
@@ -25,10 +24,13 @@ ubx addresses --stack network
 ```bash
 network.aws_vpc.main
   provider: hashicorp/aws@6.54.0
-  @network.aws_vpc.main.id (always present)
-  @network.aws_vpc.main.arn (computed, known after ship)
-  @network.aws_vpc.main.cidr_block (always present)
+  {"$cross": {"ledger_dir": "/srv/ubx/network", "to": "network.aws_vpc.main.arn"}} (computed, known after ship)
+  {"$cross": {"ledger_dir": "/srv/ubx/network", "to": "network.aws_vpc.main.cidr_block"}} (always present)
+  {"$cross": {"ledger_dir": "/srv/ubx/network", "to": "network.aws_vpc.main.id"}} (computed, known after ship)
 ```
+
+`ledger_dir` is the stack's directory, or the address of its ledger in a
+remote store. A login in that address is left out.
 
 An entry whose own creating proposal recorded a cross-stack pin is
 annotated with the real chain length, and how many of its own hops are

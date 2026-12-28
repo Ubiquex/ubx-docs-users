@@ -55,6 +55,13 @@ Plan  payments · from create_platform.go
 ...
 ```
 
+### Use a value of another resource
+
+An intent file refers to another resource with `$ref`, and to one of
+another stack with `$cross`. They go where the value would be, and are
+written [as an assistant writes them](/cli-reference/mcp#propose-a-change).
+[`ubx addresses`](/cli-reference/addresses) lists what you can refer to.
+
 ### Destroy a resource
 
 An assistant proposes a destroy with the `plan` tool of
