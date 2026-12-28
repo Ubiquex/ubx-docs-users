@@ -9,18 +9,33 @@ destroying something for real.
 
 ## Ship something and watch the transitions
 
+If your assistant has [the ubx tools](/integrations/mcp), ask it what
+happened when the queue was created. Its `why` tool gives every step:
+
+```json
+"steps": [
+  {
+    "attempt": 1,
+    "address": "payments.fake_widget.orders",
+    "states": [
+      { "state": "pending", "at": "2026-12-28T18:15:36Z" },
+      { "state": "in_flight", "at": "2026-12-28T18:15:36Z" },
+      { "state": "applied", "at": "2026-12-28T18:15:36Z" }
+    ]
+  }
+]
+```
+
+This one is from our practice provider. If something went differently, it
+is listed here: what was started, what failed and why, and what ubx found
+when it looked again.
+
+Without an assistant, the same steps are under `transitions` in the
+[apply record](/concepts/apply-records):
+
 ```bash
-ubx why payments.aws_sqs_queue.pipeline-events
+jq '.resources[].transitions' ledger/applies/*.attempt-1.apply.json
 ```
-
-```text
-▸ attempt 1 · shipped
-    payments.aws_sqs_queue.pipeline-events
-      shipped just now
-```
-
-If something went differently, every step is listed here: what was
-started, what failed and why, and what ubx found when it looked again.
 
 Every state, recorded before the risky provider call it precedes, not
 after.
@@ -91,13 +106,13 @@ gone, not just that AWS returned a response.
 
 ## Confirm the tombstone
 
-```bash
-ubx why payments.aws_sqs_queue.pipeline-events
-```
+Ask your assistant about the queue again. The answer lists every proposal
+that touched it, newest first. The destroy is on top, and the one that
+created the queue is still there. `stacks` and `state` don't list the queue
+any more.
 
-It lists every proposal that touched the queue, newest first. The last one
-is the destroy, and the one that created the queue is still there. `ubx status` correctly
-shows the resource as gone.
+In a terminal, the destroy is one more file in `ledger/proposals`, and
+[`ubx verify`](/cli-reference/verify) counts it.
 
 ## What you just did
 

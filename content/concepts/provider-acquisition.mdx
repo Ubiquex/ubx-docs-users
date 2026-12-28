@@ -52,8 +52,8 @@ because every published snapshot named an older build.
 If you need a byte-identical rebuild of an earlier run, set
 `UBX_PROVIDER_DYNAMIC_EXACT=1` and ubx runs precisely the build each
 snapshot records. Either way the exact binary that ran is recorded in the
-proposal, so `ubx why` can always tell you what produced a reading rather
-than leaving you to infer it.
+proposal, in `resolution.inputs` of
+[its file](/concepts/audit-surface#without-an-assistant).
 
 ## Why skipping verification would be a real risk
 
@@ -66,20 +66,13 @@ something with that much reach.
 ## What this actually looks like
 
 The verified binary's own checksum is recorded alongside the
-observations it produces:
+observations it produces, in `resolution.inputs` of the proposal. No tool
+and no command shows the checksum. It is in
+[the file of the proposal](/concepts/audit-surface#without-an-assistant).
 
-```bash
-ubx why payments.aws_sqs_queue.pipeline-events
-```
-
-```bash
-source: document create_platform.go, content_hash=sha256:9f2a...
-```
-
-`ubx why` can eventually show not just who signed a change, but which
-exact, verified tool actually read the state behind it, the checksum is
-already recorded in the ledger's own resolution data, whether or not
-every view of it renders that detail today.
+The `state` tool gives the source and version of the provider that the
+ledger recorded with the last change approved for a resource. It can be
+another version than the one your config names now.
 
 ## Why it matters
 

@@ -53,7 +53,7 @@ hashicorp/aws: wrote 6.54.0 -> 6.60.0 in .ubx/config.hcl
 `--write` only ever changes the exact pin line, in the exact file the
 cascade's own provenance already points at, never a full
 re-serialization that could silently drop comments or formatting. Exit
-code matches `ubx status --drift`'s own contract: `0` if every pin is
+code is like that of [`ubx scan`](/cli-reference/scan#in-a-script): `0` if every pin is
 current, `1` if a newer version exists for at least one provider (a real
 signal a CI workflow can branch on), `2` on a genuine error.
 

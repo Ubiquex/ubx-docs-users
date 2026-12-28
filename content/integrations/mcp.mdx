@@ -155,11 +155,12 @@ running ubx.
 ```
 
 That is as much as ubx knows. The page can't tell who sits at your
-machine, so the ledger doesn't claim it. You can read the same record
-yourself:
+machine, so the ledger doesn't claim it. You can
+[read the same record yourself](/concepts/audit-surface#without-an-assistant),
+and check that nobody altered it:
 
 ```bash
-ubx why payments.fake_widget.orders
+ubx verify
 ```
 
 ## Use your own provider

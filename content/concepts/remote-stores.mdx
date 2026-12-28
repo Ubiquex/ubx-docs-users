@@ -25,7 +25,7 @@ ledger = { store = "gs://acme-infra-ledger/payments" }
 ledger = { store = "azblob://acme-infra-ledger/payments" }
 ```
 
-Every command, `ship`, `why`, `verify`, works identically against a
+Everything, `ubx ship`, `ubx verify` and the assistant's tools, works identically against a
 remote store as it does against local git, regardless of which of the
 three it's backed by. Instead of one mutable "current head" value, the
 chain is stored as edges: each proposal records which proposal comes

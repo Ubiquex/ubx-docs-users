@@ -30,12 +30,23 @@ Drift found  payments.google_pubsub_topic.pipeline-events
 
 ```bash
 ubx ship <adopt-hash>
-ubx why payments.google_pubsub_topic.pipeline-events
+jq .intent.sources ledger/proposals/<adopt-hash>*.prop.json
 ```
 
-```text
-    source: gcp_audit -- platform-admin@acme-project.iam.gserviceaccount.com google.pubsub.v1.Publisher.UpdateTopic at ...
+```json
+[
+  {
+    "kind": "gcp_audit",
+    "event_name": "google.pubsub.v1.Publisher.UpdateTopic",
+    "event_time": "2026-08-04T18:02:11Z",
+    "actor_arn": "platform-admin@acme-project.iam.gserviceaccount.com",
+    …
+  }
+]
 ```
+
+An assistant with [the ubx tools](/integrations/mcp) gets the same from its
+`why` tool.
 
 The real principal email, the real method name, both read directly
 from Cloud Audit Logs, the same honest attribution AWS's own CloudTrail

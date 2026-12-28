@@ -9,24 +9,31 @@ drift.
 
 ## Finding it
 
-`ubx status --drift` and `ubx scan` read the live resources and compare
-them with the ledger. An assistant does the same with its `scan` tool.
+An assistant finds it with its `scan` tool, which reads the live resources
+and compares them with the ledger. You get the values on both sides. On the
+command line, `ubx scan` does the same:
 
 ```bash
-ubx status --drift
+ubx scan --stack payments
 ```
 
 ```text
-Drift  1 of 1 resource(s) drifted
+Drift found  payments.fake_widget.orders
 
-drifted: payments.fake_widget.orders: change d722a9332249… (accepted 2026-12-28T13:53:30Z)
-    ~ tags.env: "production" -> "dev"
-    next: ubx scan --propose both
+  drift_adopt   fef6766663b2     record-only · records reality as signed
+      ~ 1 attribute(s) changed: tags.env
+      attribution: not known (ubx has no audit log to read for this provider)
 
-1 resource(s), 1 drifted, 0 unreadable
+  saved to plan store            next: ubx ship fef6766663b2
+
+
+1 resource(s) scanned, 1 drifted, 1 proposal(s) saved
 ```
 
-They only look. Nothing is changed.
+Neither of them changes a resource. The command does save a plan for
+keeping what it found, which does nothing until you ship it.
+
+To look for drift from a script, use the [exit code](/cli-reference/scan#in-a-script).
 
 ## Two answers
 
@@ -111,5 +118,4 @@ scan names who made the change. The ledger keeps that. See
 ## See also
 
 - [`ubx scan`](/cli-reference/scan)
-- [`ubx status`](/cli-reference/status)
 - [`ubx mcp`](/cli-reference/mcp#find-and-settle-drift)

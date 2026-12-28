@@ -12,9 +12,8 @@ by hand and hoping they still fit?
 
 Every resource has exactly one address:
 `<stack>.<type>.<name>`, for example
-`payments.aws_sqs_queue.pipeline-events`. This one string is how `why`,
-`blame`, a destroy, and every reference find the same resource,
-unambiguously, every time.
+`payments.aws_sqs_queue.pipeline-events`. This one string is how the
+tools, a destroy, and every reference find the same resource.
 
 Environments aren't a separate concept ubx tracks anywhere. They're just
 directories, each with its own completely independent ledger:
@@ -54,9 +53,8 @@ Plan  payments (prod) · promoted from staging/a1b2c3d4...
 next: ubx ship <new-hash>
 ```
 
-`ubx why` on the resulting resource in prod shows exactly which staging
-proposal it came from, real lineage, not a comment someone remembered to
-write.
+The new proposal names the staging proposal it came from. Ask your
+assistant about the resource in prod, and its `why` tool says so.
 
 ## Why it matters
 

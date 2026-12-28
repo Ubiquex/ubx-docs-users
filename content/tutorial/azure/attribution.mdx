@@ -30,12 +30,23 @@ Drift found  payments.azurerm_storage_queue.pipeline-events
 
 ```bash
 ubx ship <adopt-hash>
-ubx why payments.azurerm_storage_queue.pipeline-events
+jq .intent.sources ledger/proposals/<adopt-hash>*.prop.json
 ```
 
-```text
-    source: azure_activity_log -- platform-admin@acme.onmicrosoft.com Microsoft.Storage/storageAccounts/queueServices/write at ...
+```json
+[
+  {
+    "kind": "azure_activity_log",
+    "event_name": "Microsoft.Storage/storageAccounts/queueServices/write",
+    "event_time": "2026-08-04T18:02:11Z",
+    "actor_arn": "platform-admin@acme.onmicrosoft.com",
+    …
+  }
+]
 ```
+
+An assistant with [the ubx tools](/integrations/mcp) gets the same from its
+`why` tool.
 
 Azure's own real identity string and its own real operation name,
 structured differently from AWS or GCP, carrying the same real

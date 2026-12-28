@@ -37,12 +37,23 @@ ubx ship <hash>
 ## Read the real attribution
 
 ```bash
-ubx why payments.kubernetes_secret_v1.db-credentials
+jq .intent.sources ledger/proposals/<hash>*.prop.json
 ```
 
-```text
-    source: k8s_audit -- system:serviceaccount:payments:deployer patch at ...
+```json
+[
+  {
+    "kind": "k8s_audit",
+    "event_name": "patch",
+    "event_time": "2026-08-04T18:02:11Z",
+    "actor_arn": "system:serviceaccount:payments:deployer",
+    …
+  }
+]
 ```
+
+An assistant with [the ubx tools](/integrations/mcp) gets the same from its
+`why` tool.
 
 Kubernetes' own real identity string, and its own real verb vocabulary
 (`patch`, not an AWS-style API name), read directly from the cluster's

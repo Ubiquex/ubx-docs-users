@@ -1,6 +1,6 @@
 ---
 title: "Auditing across a real stack"
-description: "Real metrics and blame, against everything you've shipped here."
+description: "Metrics, and who set a value, for everything you've shipped here."
 ---
 
 Close out the Azure track the same way you closed out AWS, reading your
@@ -22,19 +22,26 @@ By kind:
 Signed-flow drift resolution: 100% (1 of 1 surfaced drift(s) resolved)
 ```
 
-## Per-attribute blame
+## Who set a value
 
-```bash
-ubx blame payments.azurerm_storage_queue.pipeline-events
+Ask an assistant with [the ubx tools](/integrations/mcp):
+
+```text
+Who set the metadata of the pipeline-events queue?
 ```
 
-```bash
-Blame  payments.azurerm_storage_queue.pipeline-events
+Its `why` tool says which record set each attribute, and that record has
+who approved it. For a change that somebody made outside ubx and you kept,
+it also has who made it:
 
-▸ 1 attribute(s) · set by <hash> (drift_adopt) · ...
-    metadata: {"team":"payments"}
-  attributed to: platform-admin@acme.onmicrosoft.com
+```json
+"attribution": {
+  "actors": ["platform-admin@acme.onmicrosoft.com"]
+}
 ```
+
+Without an assistant, this is in
+[the files of the ledger](/concepts/audit-surface#without-an-assistant).
 
 ## Verify the whole chain
 
@@ -49,9 +56,8 @@ chain: intact
 
 ## What you just did
 
-You confirmed the exact same real audit surface, `stats`, `blame`,
-`verify`, works identically against Azure as it does everywhere else,
-computed from your own real ledger, not asserted.
+You read the ledger of an Azure stack the same way as any other: with
+`stats`, `verify` and your assistant.
 
 ## Next
 

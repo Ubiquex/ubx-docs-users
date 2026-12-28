@@ -1,10 +1,11 @@
 ---
 title: "Auditing your own history"
-description: "Real metrics, per-attribute blame, referenceable addresses, and full-chain verification."
+description: "Metrics, which change set a value, what you can refer to, and a check of the whole chain."
 ---
 
 By now your ledger has real history, from every earlier tutorial. This
-one reads it back four real ways.
+one reads it back in four ways. Two of them need an assistant with
+[the ubx tools](/integrations/mcp).
 
 ## Real, computed metrics
 
@@ -31,40 +32,42 @@ Every number computed from your own real ledger, nothing asserted.
 
 ## Per-attribute provenance
 
-```bash
-ubx blame payments.aws_sqs_queue.pipeline-events
+```text
+Which change set the retention of the pipeline-events queue?
 ```
 
-```bash
-Blame  payments.aws_sqs_queue.pipeline-events
+The assistant asks its `why` tool about the queue. The answer has every
+attribute, and the record that set it. This is one that somebody changed
+in the console, and you kept:
 
-▸ 1 attribute(s) · set by 8224643bbbc5... (change) · ...
-    message_retention_seconds: 345600
-
-▸ 3 attribute(s) · set by 45f63ce10849... (change) · ...
-    name: "pipeline-events"
-    fifo_queue: false
+```json
+{
+  "path": "message_retention_seconds",
+  "value": 345600,
+  "set_by": 0,
+  "changed_outside_ubx": "ubx did not set this. It was changed outside ubx, and keeping it was approved"
+}
 ```
 
-Not just "this resource changed", exactly which proposal set each
-specific value.
+`set_by` counts the records in the same answer, newest first. There you
+find who approved it, and when. Without an assistant, this is in
+[the files of the ledger](/concepts/audit-surface#without-an-assistant).
 
-## A referenceable inventory
+## What you can refer to
 
-```bash
-ubx addresses --stack payments
+```text
+What can another stack use from the payments queue?
 ```
 
-```bash
-payments.aws_sqs_queue.pipeline-events
-  provider: ubiquex/aws@1.0.0
-  {"$cross": {"ledger_dir": "/srv/ubx/payments", "to": "payments.aws_sqs_queue.pipeline-events.arn"}} (computed, known after ship)
-  {"$cross": {"ledger_dir": "/srv/ubx/payments", "to": "payments.aws_sqs_queue.pipeline-events.id"}} (computed, known after ship)
-  {"$cross": {"ledger_dir": "/srv/ubx/payments", "to": "payments.aws_sqs_queue.pipeline-events.message_retention_seconds"}} (always present)
+The `stacks` tool lists the resources, and `schema` the attributes of a
+type. To use one in another stack, write a `$cross` in place of the value:
+
+```json
+{ "$cross": { "ledger_dir": "/srv/ubx/payments", "to": "payments.aws_sqs_queue.pipeline-events.arn" } }
 ```
 
-Each attribute is written as the `$cross` that another stack's change
-uses to refer to it. Paste it in place of a value.
+Without an assistant, look the attributes up in the
+[provider reference](https://providers.ubiquex.io).
 
 ## Independent full-chain verification
 
@@ -82,9 +85,8 @@ Every hash recomputed from scratch, every link re-checked.
 
 ## What you just did
 
-You asked four genuinely different, real questions about your own
-infrastructure's history, and got real, independently-computed answers,
-never a dashboard's own interpretation of them.
+You asked four questions about your infrastructure, and all the answers
+came from the ledger.
 
 ## Next
 

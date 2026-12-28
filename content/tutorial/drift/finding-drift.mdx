@@ -20,24 +20,11 @@ Nothing in the ledger knows this happened yet.
 
 ## Find it
 
-```bash
-ubx status --drift --stack payments
-```
-
-```text
-Drift  payments · 1 of 1 resource(s) drifted
-
-drifted: payments.aws_sqs_queue.pipeline-events: change 45f63ce10849… (accepted 2026-08-04T18:07:04Z)
-    ~ message_retention_seconds: 1209600 -> 345600
-    next: ubx scan --propose both
-
-1 resource(s), 1 drifted, 0 unreadable
-```
-
-The ledger still believes the old value, the live queue disagrees.
-That gap is drift, named honestly, not silently ignored.
-
-## Generate real proposals
+If your assistant has [the ubx tools](/integrations/mcp), ask it whether
+somebody changed something in `payments`. It scans the stack and tells you
+both values, the ledger's and the live one. It can also
+[settle it for you](/concepts/drift#with-an-assistant). The rest of this
+page does it by hand.
 
 ```bash
 ubx scan --stack payments --propose both
@@ -54,7 +41,8 @@ Drift found  payments.aws_sqs_queue.pipeline-events
   saved to plan store            next: ubx ship 8224643bbbc5  (or c53c22fa7e10)
 ```
 
-Two real proposals, drafted side by side. Nothing decided anything for
+The ledger still has the old value, and the queue has another. That is
+drift. Two proposals for it, side by side. Nothing decided anything for
 you.
 
 ## What you just did

@@ -50,17 +50,15 @@ entirely.
 ## What this actually looks like
 
 Once every resource is adopted this way, the state file itself becomes
-irrelevant, ubx never opens it again:
+irrelevant, ubx never opens it again. The `stacks` tool of your assistant
+lists the resources now. In a terminal, a scan counts them:
 
 ```bash
-ubx status --stack legacy
+ubx scan --stack legacy
 ```
 
 ```text
-Status  legacy · 2 resources · ledger only
-
-▸ legacy.fake_widget.main · adoption · 6389f72c8df0… · just now
-▸ legacy.fake_widget.orders · adoption · f70d81cd4b96… · just now
+no drift: all 2 resource(s) in stack legacy match the ledger
 ```
 
 Every one of these resources is now a full, ordinary ledger entry, no

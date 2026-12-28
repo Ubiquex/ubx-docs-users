@@ -13,15 +13,24 @@ guessing game.
 Where a real audit backend is available, CloudTrail on AWS, Cloud Audit
 Logs on GCP, Kubernetes audit logs on a cluster, ubx correlates a drift
 against the real events those systems recorded, and names the actual
-actor:
+actor. The scan shows it, and if you keep the change, the ledger does too.
+This is what the `why` tool then says about the queue:
 
-```bash
-ubx why payments.aws_sqs_queue.pipeline-events
+```json
+"sources": [
+  {
+    "kind": "cloudtrail",
+    "event_name": "SetQueueAttributes",
+    "event_time": "2026-08-04T18:02:11Z",
+    "actor_arn": "arn:aws:iam::123456789012:role/platform-admin",
+    …
+  }
+]
 ```
 
-```text
-    source: cloudtrail -- arn:aws:iam::123456789012:role/platform-admin SetQueueAttributes at 2026-08-04T18:02:11Z
-```
+Without an assistant, you find the same in
+[the file of the proposal](/concepts/audit-surface#without-an-assistant),
+under `intent`.
 
 ## Why guessing at who made a change doesn't work
 
@@ -38,9 +47,10 @@ hasn't caught up yet, or no matching event exists at all. When it does,
 that failure is recorded as its own honest, specific reason, never
 silently dropped:
 
-```text
-    source: cloudtrail_unattributed -- no matching CloudTrail event found in the
-      correlation window
+```json
+"sources": [
+  { "kind": "audit_unattributed", "reason": "no_matching_event", "backend": "gcp_audit_logs" }
+]
 ```
 
 And if more than one real event could plausibly explain a drift, all of

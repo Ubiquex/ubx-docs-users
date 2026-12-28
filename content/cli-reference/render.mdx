@@ -13,8 +13,8 @@ It used to also project a stack's current state as a D2 diagram or,
 with `--md`, a markdown document. Those outputs, and `--md`, `--out`
 and `--check` with them, are gone: with an agent authoring changes and
 the ledger recording them, nobody was reading a committed projection.
-[`ubx status`](/cli-reference/status) and [`ubx why`](/cli-reference/why)
-answer what exists and how it got that way.
+[Reading the Ledger](/concepts/audit-surface) says how to see what exists
+and how it got that way.
 
 ## Usage
 
@@ -76,11 +76,11 @@ ubx render --stack payments --from-drift payments.aws_sqs_queue.pipeline-events
 
 One of `--from-drift` or `--sync-overrides` is required. Both are
 entirely mechanical: they read the same real drift comparison
-`ubx status --drift` already computes and template it into the stack's
+`ubx scan` makes and template it into the stack's
 own SDK language, auto-detected, never guessed.
 
 ## See also
 
 - [Overriding Resolved Configuration](/concepts/overrides)
 - [Drift, Adoption & Revert](/concepts/drift)
-- [`ubx status`](/cli-reference/status)
+- [`ubx scan`](/cli-reference/scan)

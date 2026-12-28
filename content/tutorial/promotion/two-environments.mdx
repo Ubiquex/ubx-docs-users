@@ -68,14 +68,14 @@ ubx ship <hash>
 
 ```bash
 cd ../../prod/payments
-ubx status
+ubx scan
 ```
 
-```bash
-Status · 0 resources · ledger only
+```text
+0 resource(s) tracked for stack payments -- nothing to scan (create one first with ubx plan and ubx ship, or adopt one with ubx scan --type, --name and --lookup)
 ```
 
-Genuinely empty. Dev's own ledger has no bearing on prod's at all.
+It is empty. What is in dev's ledger has no effect on prod's.
 
 ## What you just did
 

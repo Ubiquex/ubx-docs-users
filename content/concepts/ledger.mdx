@@ -82,30 +82,41 @@ the only thing ubx actually stores.
 
 ## What this actually looks like
 
-Say two real changes were made to the same resource, a week apart.
-Here's what asking about that resource's history actually shows you:
+Say two changes were made to the same resource.
+Ask your assistant what happened to it, and its `why` tool reads both,
+newest first:
 
-```bash
-ubx why payments.aws_sqs_queue.pipeline-events
-```
-
-```text
-payments.aws_sqs_queue.pipeline-events: 2 proposal(s), newest first
-- change 8224643bbbc5… (2026-08-05T18:02:00Z): keep messages for two weeks
-    accepted by [roozbeh] via local at 2026-08-05T18:02:00Z
-    ~ payments.aws_sqs_queue.pipeline-events change
-        message_retention_seconds: 86400 -> 1209600
-- change 45f63ce10849… (2026-08-04T18:07:04Z): payments own SQS queue
-    accepted by [roozbeh] via local at 2026-08-04T18:07:04Z
-    + aws_sqs_queue.pipeline-events create
-        message_retention_seconds: 86400
+```json
+"records": [
+  {
+    "proposal": "1dc12a6e960348821e9fa4b36503e3209ab81c7b8a6d58fb8e0b52c46e9839a8",
+    "summary": "Move orders to production",
+    "accepted_at": "2026-12-28T18:15:38Z",
+    "changes": [
+      {
+        "address": "payments.fake_widget.orders",
+        "op": "modify",
+        "outcome": "applied",
+        "attributes": [
+          { "path": "tags.env", "before": "staging", "after": "production" }
+        ]
+      }
+    ],
+    …
+  },
+  {
+    "proposal": "ed9e8ec23e46f00d77239d4948f72ec1e034d02c07ae063338ae87641af22f47",
+    "summary": "Create the orders widget",
+    "accepted_at": "2026-12-28T18:15:36Z",
+    …
+  }
+]
 ```
 
 Both of these are real, permanent records, still sitting on disk exactly
 as they were written. The second one didn't overwrite or erase the
-first. `ubx why` isn't cleverly reconstructing this story from scattered
-logs, it's just reading the ledger back to you, in the order it
-genuinely happened.
+first. Nothing is put together from scattered logs. You can also
+[read the files yourself](/concepts/audit-surface#without-an-assistant).
 
 ## Why it matters
 

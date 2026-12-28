@@ -174,6 +174,30 @@ A proposal from `ubx scan` is shipped with [`ubx ship`](/cli-reference/ship)
 like any other. An adoption and a `drift_adopt` only write to the ledger.
 A `drift_revert` changes the resource.
 
+### In a script
+
+The exit code says what a scan found:
+
+| Code | Meaning |
+|---|---|
+| `0` | No drift. |
+| `1` | Something changed outside ubx, or a resource was found that the ledger doesn't have. |
+| `2` | An error, or a resource that couldn't be read, such as one that was deleted. This wins over `1`. |
+
+A scan of a whole stack that finds drift saves a plan for each drifted
+resource in `.ubx/plans`. A later `ubx ship` without a hash offers the
+newest plan there, and ships it if `--yes` is given. **So don't scan and
+ship in the same checkout.** Give the job its own, or scan a copy:
+
+```bash
+cp -r . ../scan-copy
+ubx scan --stack payments --ledger-dir ../scan-copy
+```
+
+A scan that finds nothing saves nothing, and neither does a scan of one
+resource with `--json`. There is no JSON for a whole stack on the command
+line. The `scan` tool of `ubx mcp` has that.
+
 ### What `clean` covers
 
 A match covers what the provider returned. If the ledger holds a sensitive
@@ -202,4 +226,4 @@ page.
 - [Bulk Onboarding from Terraform State](/concepts/bulk-onboarding)
 - [Cloud-Side Discovery](/concepts/discovery)
 - [Discovery Tiers](/concepts/discovery-tiers)
-- [`ubx status`](/cli-reference/status)
+- [Reading the Ledger](/concepts/audit-surface)

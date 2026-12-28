@@ -81,14 +81,10 @@ destroyed, the subnet goes first.
 ## Afterwards
 
 ubx looks whether the resource is really gone, and only then records it.
-The history stays:
-
-```bash
-ubx why payments.fake_widget.orders
-```
-
-You can still read who created it, what it was, and who approved its end.
-The proposal that destroyed it is its last entry, the tombstone.
+The history stays. Ask your assistant about the address, and the `why`
+tool still says who approved its end, what it was, and how it came to be.
+The proposal that destroyed it is its last entry, the tombstone. Without an
+assistant, it is in [the files](/concepts/audit-surface#without-an-assistant).
 
 A [restore](/cli-reference/mcp#go-back-to-an-earlier-state) can create the resource again with the
 same settings. It can't bring back data. A restored database is empty.

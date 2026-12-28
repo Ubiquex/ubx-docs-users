@@ -410,9 +410,14 @@ ubx refuses and names them.
 
 ### Without an assistant
 
-No command does a restore. Look up the earlier values with
-[`ubx why`](/cli-reference/why), put them in your program or intent file,
-and plan that with [`ubx plan`](/cli-reference/plan).
+No command does a restore, and none shows earlier values. They are in
+[the files of the ledger](/concepts/audit-surface#without-an-assistant). Put
+them in your program or intent file, and plan that with
+[`ubx plan`](/cli-reference/plan).
+
+The file of a create has all values. The file of a later change has only
+what it changed, with the values before and after. So go back from the
+newest one to the state you want.
 
 ## Find and settle drift
 
@@ -518,6 +523,12 @@ whole story.
 recorded attribute of that resource. A resource that was destroyed is not
 in it.
 
+With an `address`, `provider` is the source and version of the provider
+that the ledger recorded with the last change approved for that resource.
+The config can name another version by now. An adopted resource has none
+until a change to it is approved, and a provider that the config names by
+path is not recorded.
+
 `history` lists what happened, newest first, resources that are gone
 included:
 
@@ -570,6 +581,9 @@ An entry is something that was approved. Whether it happened is in
 | `unapproved` | Nobody approved it. |
 | `pending` | A plan that waits for you. |
 | `declined` | A plan that you declined. |
+
+An approval by pull request, from an older ubx, also has which one it was
+and what the reviewer wrote.
 
 `records` are the proposals behind the answer, newest first. Each lists
 what it changed, with the values before and after:

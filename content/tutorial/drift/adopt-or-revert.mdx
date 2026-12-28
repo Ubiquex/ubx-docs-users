@@ -22,14 +22,12 @@ Nothing changed on AWS, this was record-only. Confirm the ledger now
 agrees:
 
 ```bash
-ubx status --drift --stack payments
+ubx scan --stack payments
 ```
 
-```bash
-Drift  payments · 0 of 1 resource(s) drifted
+```text
+no drift: all 1 resource(s) in stack payments match the ledger
 ```
-
-Clean. The ledger's own memory now matches reality.
 
 ## Option B: revert it instead
 
@@ -52,13 +50,14 @@ the other, because it was made for the ledger as it was before.
 
 ## See who actually made the change
 
-```bash
-ubx why payments.aws_sqs_queue.pipeline-events
-```
+If your account has CloudTrail, and ubx may read it, the scan shows who
+made the change, the name of the event, and when it happened. If you keep
+the change, that becomes part of the ledger. Ask your assistant about the
+queue, or [read it in the file](/concepts/audit-surface#without-an-assistant):
 
-If your account has CloudTrail, and ubx may read it, the change is shown
-with who made it, the name of the event, and when it happened. That is
-part of the ledger from then on.
+```bash
+jq .intent.sources ledger/proposals/8224643bbbc5*.prop.json
+```
 
 CloudTrail needs a few minutes until an event shows up. If you ship the
 adoption too early, the ledger records that nobody is known, and it stays

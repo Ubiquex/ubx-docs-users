@@ -16,16 +16,21 @@ against.
 
 ```bash
 ubx scan --stack payments --propose adopt --type google_secret_manager_secret --name db-password
+ubx ship <hash>
 ```
 
 ```bash
-ubx why payments.google_secret_manager_secret.db-password
+jq .intent.sources ledger/proposals/<hash>*.prop.json
 ```
 
-```bash
-source: audit_unattributed
-  backend: gcp_audit_logs
-  reason: no_matching_event
+```json
+[
+  {
+    "kind": "audit_unattributed",
+    "reason": "no_matching_event",
+    "backend": "gcp_audit_logs"
+  }
+]
 ```
 
 Not a false attribution, not a silent skip, an honest, specific reason.

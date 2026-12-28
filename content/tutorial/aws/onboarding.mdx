@@ -39,15 +39,12 @@ done
 ## Confirm they're real ledger entries now
 
 ```bash
-ubx status --stack legacy
+ubx scan --stack legacy
 ```
 
-```text
-Status  legacy · 12 resources · ledger only
-
-▸ legacy.aws_subnet.public-a · adoption · 6389f72c8df0… · just now
-...
-```
+It counts the resources that the ledger holds, and says `no drift` if all
+of them are as the ledger has them. An assistant with
+[the ubx tools](/integrations/mcp) can also list them for you.
 
 Twelve resources, previously invisible to ubx, now full, ordinary
 ledger entries, driftable and revertable like anything you'd shipped
