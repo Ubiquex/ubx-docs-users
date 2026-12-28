@@ -63,10 +63,32 @@ console.log(`checking against trailingSlash: ${TRAILING_SLASH}`);
 
 const dead = new Map();
 
+// A link with a "#" used to be skipped, its path included. Both halves are
+// checked now: the page has to exist, and it has to have that id.
+const ids = new Map();
+function hasId(file, id) {
+  if (!ids.has(file)) {
+    const html = readFileSync(file, "utf8");
+    ids.set(file, new Set([...html.matchAll(/\sid="([^"]+)"/g)].map((m) => m[1])));
+  }
+  return ids.get(file).has(id);
+}
+
+function report(link, file) {
+  if (!dead.has(link)) dead.set(link, new Set());
+  dead.get(link).add(relative(OUT, file));
+}
+
 for (const file of pages) {
   const html = readFileSync(file, "utf8");
-  for (const m of html.matchAll(/href="(\/[^"#?]*)"/g)) {
-    const href = m[1].replace(/\/$/, "") || "/";
+  for (const m of html.matchAll(/href="(\/[^"#?]*)?(?:#([^"]*))?"/g)) {
+    const [, path, anchor] = m;
+    if (path === undefined && !anchor) continue;
+    if (path === undefined) {
+      if (!hasId(file, anchor)) report(`#${anchor}`, file);
+      continue;
+    }
+    const href = path.replace(/\/$/, "") || "/";
     if (href === "/") continue;
     const bare = href.replace(/^\//, "");
     // A path whose last segment has an extension is a static asset, not
@@ -80,8 +102,10 @@ for (const file of pages) {
         ? existsSync(join(OUT, bare, "index.html"))
         : existsSync(join(OUT, `${bare}.html`));
     if (!exists) {
-      if (!dead.has(href)) dead.set(href, new Set());
-      dead.get(href).add(relative(OUT, file));
+      report(href, file);
+    } else if (anchor && !isAsset) {
+      const target = TRAILING_SLASH ? join(OUT, bare, "index.html") : join(OUT, `${bare}.html`);
+      if (!hasId(target, anchor)) report(`${href}#${anchor}`, file);
     }
   }
 }
