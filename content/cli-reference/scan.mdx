@@ -10,8 +10,8 @@ Terraform state file, or discover resources directly from the cloud with
 no state file at all.
 
 Whatever it finds, adoption or drift, it never applies anything. It
-generates a real proposal, saves it to the plan store, and hands you the
-exact `ubx ship` command to act on it.
+writes a proposal. For a single resource or a stack it also saves it to
+the plan store, and prints the `ubx ship` command for it.
 
 ## Usage
 
@@ -29,20 +29,26 @@ Scanning everything a stack already tracks:
 ubx scan --stack payments
 ```
 
-```bash
-Drift found  payments.aws_sqs_queue.pipeline-events
+```text
+Drift found  payments.fake_widget.orders
 
-  drift_adopt   45f63ce1...     record-only · records reality as signed
-      ~ 1 attribute(s) changed: message_retention_seconds
+  drift_adopt   3b4e77d6eeda     record-only · records reality as signed
+      ~ 1 attribute(s) changed: tags.env
 
-  saved to plan store            next: ubx ship 45f63ce1...
+  saved to plan store            next: ubx ship 3b4e77d6eeda
+
+
+1 resource(s) scanned, 1 drifted, 1 proposal(s) saved
 ```
 
 Bulk onboarding from a real state file:
 
 ```bash
-ubx scan --all --tfstate ./terraform.tfstate --stack payments
+ubx scan --all --tfstate ./terraform.tfstate --stack payments --out-dir adopt
 ```
+
+This writes one proposal for each resource. They build on each other, so
+accept them [in the order in which they are printed](/concepts/bulk-onboarding).
 
 Cloud-side discovery, no state file:
 
@@ -108,14 +114,6 @@ ubx scan --discover --tag team=payments --stack payments
   Skip audit-log attribution for this scan.
 </ResponseField>
 
-
-
-
-
-
-
-
-
 <ResponseField name="--lookup" type="string" default="{}">
   JSON object identifying the resource to the provider, for a
   single-resource scan.
@@ -171,6 +169,32 @@ A never-seen-before resource always generates an adoption proposal,
 `--propose` has no effect there, there's nothing recorded yet to revert
 to. For an already-tracked resource with real drift, `--propose both`
 drafts adopt and revert side by side, so the choice stays yours.
+
+A proposal from `ubx scan` is shipped with [`ubx ship`](/cli-reference/ship)
+like any other. An adoption and a `drift_adopt` only write to the ledger.
+A `drift_revert` changes the resource.
+
+### What `clean` covers
+
+A match covers what the provider returned. If the ledger holds a sensitive
+attribute and the provider returned no value for it, ubx lists that
+attribute as `not known`. An ordinary attribute that the provider doesn't
+return can come back just as ubx sent it, and a change to it is not seen.
+
+### `.ubx/sensitive.json`
+
+A ledger from an older ubx can hold a password as it was typed. When a
+scan finds one, it writes the name of the attribute to
+`.ubx/sensitive.json`, and every command hides the value from then on.
+**Commit that file, and change the password.** See
+[Secrets](/concepts/secrets#a-ledger-from-an-older-ubx).
+
+### With an assistant
+
+The `scan` tool of [`ubx mcp`](/cli-reference/mcp#find-and-settle-drift)
+finds drift too, and `plan` with `reconcile` settles it. Only you can take
+over a resource that the ledger has never seen, with `--lookup` on this
+page.
 
 ## See also
 

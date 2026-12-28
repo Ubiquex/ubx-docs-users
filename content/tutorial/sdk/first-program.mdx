@@ -52,7 +52,7 @@ Plan  payments · from create_platform.go
   + aws_sqs_queue.pipeline-events create
       message_retention_seconds: 1209600
 
-delta: +1 create(s), ~0 change(s), -0 terminate(s)
+delta: +1 ~0 -0
 
 ubx-proposal: 45f63ce10849...
 next: ubx ship 45f63ce10849...
@@ -66,7 +66,7 @@ ubx ship 45f63ce10849...
 
 ```bash
   ✓ aws_sqs_queue.pipeline-events : shipped
-1 resource(s), 1 shipped, 0 failed
+1 resource(s), 1 shipped, 0 failed, 0 still unknown -- outcome: shipped
 ```
 
 ## What you just did

@@ -19,7 +19,7 @@ not content-derived, `<proposal-id>.attempt-<n>.apply.json`, assigned
 before any content exists at all:
 
 ```bash
-ls .ubx/ledger/applies/
+ls ledger/applies/
 ```
 
 ```bash
@@ -49,9 +49,13 @@ genuinely in-progress attempt, not a corrupt one:
 { "proposal": "45f63ce1...", "attempt": 1, "resources": [ { "transitions": [ { "state": "in_flight" } ] } ] }
 ```
 
-A crash right here leaves exactly this half-written state on disk,
-expected and handled, never silently resumed by guessing what should
-have happened next.
+A crash right here leaves exactly this half-written record on disk. The
+next apply reads it. For a resource that ubx can look up, it finds out how
+the change ended. For a create it can't, and it doesn't guess: it
+[asks you](/concepts/executor#a-create-with-an-unknown-result).
+
+If an apply was cancelled, its record is complete. It says which resources
+were not started, and why.
 
 ## Why it matters
 

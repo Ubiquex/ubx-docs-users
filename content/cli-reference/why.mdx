@@ -4,8 +4,8 @@ description: "Explain an accepted proposal, or a resource's complete proposal hi
 ---
 
 `ubx why` is the primary way to actually read the ledger back. Give it a
-proposal's hash and it explains that one decision in full, who signed
-it, what changed, what happened when it shipped. Give it a resource
+proposal's hash and it explains that one decision in full: how it was
+approved, what it changed, and what happened when it was applied. Give it a resource
 address instead, and it shows that resource's entire history, every
 proposal that ever touched it, newest first.
 
@@ -18,35 +18,86 @@ ubx why <stack>.<type>.<name>
 
 ## Examples
 
-Explaining one proposal:
+A resource's history, newest first:
 
 ```bash
-ubx why 45f63ce10849...
+ubx why payments.fake_widget.orders
 ```
+
+```text
+payments.fake_widget.orders: 3 proposal(s), newest first
+- drift_adopt 34f9ebcdeff9… (2026-12-28T13:50:02Z): Keep env=prod
+    changed outside ubx; what was approved is keeping it
+    source: who made this is not known -- ubx has no audit log to read for this provider
+    accepted by [loopback:presence] via loopback at 2026-12-28T13:50:05Z
+    ~ payments.fake_widget.orders change
+        tags.env: "staging" -> "prod"
+- drift_revert 1b08f2ded3c6… (2026-12-28T13:49:55Z): Undo the hand edit
+    accepted by [loopback:presence] via loopback at 2026-12-28T13:49:59Z
+    ~ payments.fake_widget.orders change
+        tags.owner: "contractor" -> "payments"
+
+▸ attempt 1 · shipped
+    payments.fake_widget.orders
+      shipped just now
+- change 60e255d35a27… (2026-12-28T13:49:35Z): Create the orders queue
+    accepted by [loopback:presence] via loopback at 2026-12-28T13:49:39Z
+    + fake_widget.orders create
+        name: "orders"
+        tags.env: "staging"
+        tags.owner: "payments"
+
+▸ attempt 1 · shipped
+    payments.fake_widget.orders
+      shipped just now
+```
+
+Two things to read off it:
+
+- **Who approved.** `via loopback` is the approval page, which can't tell
+  who sat there. `via local` is someone at a terminal, with the login
+  name.
+- **What was found, and what was done.** `changed outside ubx` means that
+  somebody changed the resource by hand. What was approved is keeping that
+  change, and not making it.
+
+One proposal, with every attempt to apply it:
 
 ```bash
-proposal 45f63ce1084... (change)
-stack:  payments
-status: accepted
-intent: payments own SQS queue
-accepted by [roozbeh] via local at 2026-08-04T18:07:04Z
-blast radius: +1 ~0 -0
-
-  + aws_sqs_queue.pipeline-events create
-    message_retention_seconds: 1209600
+ubx why c2cf83e2b2c3
 ```
 
-A resource's full history:
+```text
+Why  c2cf83e2b2c3… · change · accepted · payments
 
-```bash
-ubx why payments.aws_sqs_queue.pipeline-events
+Create two
+
+▸ decision · +2 ~0 -0 · loopback:presence via loopback · just now
+    + fake_widget.one create
+        name: "one"
+
+    + fake_widget.two create
+        name: "two"
+        tags.a.$computed.from: "payments.fake_widget.one.id"
+
+▸ attempt 1 · partially_shipped
+    payments.fake_widget.one
+      shipped just now
+    payments.fake_widget.two
+      pending just now
+      error (retryable): not started: this apply was cancelled, and this attempt had
+        not asked the provider to change this resource. Apply the change again to go
+        on with it
+
+▸ attempt 2 · shipped
+    payments.fake_widget.one
+      shipped just now -- already applied in a prior attempt
+    payments.fake_widget.two
+      shipped just now
 ```
 
-```bash
-payments.aws_sqs_queue.pipeline-events: 2 proposal(s), newest first
-- change 8224643bbbc5... (2026-08-05T...): retention bump
-- change 45f63ce10849... (2026-08-04T...): payments own SQS queue
-```
+An approved change may never have happened. The attempts say whether it
+did.
 
 A proposal whose own resolution pinned a cross-stack reference shows
 the full, walked chain, not just its own direct neighbor. `payments`
@@ -95,9 +146,6 @@ pin chain (2 hops):
 <ResponseField name="--stack" type="string">
   Which stack's ledger to open, for a bare proposal ID. Required only for a remote ledger store.
 </ResponseField>
-
-
-
 
 <ResponseField name="--dialogue">
   If this proposal came from `ubx chat`, show the real conversation behind it.

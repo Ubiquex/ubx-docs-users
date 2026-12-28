@@ -15,13 +15,11 @@ the live cloud API itself, with no state file involved anywhere in the
 process:
 
 ```bash
-ubx scan --discover --tag team=payments
+ubx scan --discover --tag team=payments --stack payments --out-dir adopt | tee adopt.log
 ```
 
-```bash
-found 4 resource(s) matching team=payments, not yet in the ledger
-next: ubx accept <hash>  (record them as-is, zero blast radius)
-```
+ubx says how many resources matched, and writes one proposal for each into
+`adopt/`. Nothing is in the ledger yet.
 
 ## Why requiring a state file first doesn't work
 
@@ -37,13 +35,13 @@ It always produces an adoption proposal with an all-zero blast radius,
 recording what already, genuinely exists as the ledger's own starting
 point for that resource:
 
-```bash
-ubx accept <hash>
-```
+Each proposal builds on the one before it, so accept them in the order in
+which they were printed:
 
 ```bash
-accepted <hash> (stack payments)
-4 resource(s) adopted, 0 changed
+sed -n 's/^adopted: .* -> //p' adopt.log | while read -r file; do
+  ubx accept "$file" || break
+done
 ```
 
 Once adopted, every one of these behaves exactly like any other ledger

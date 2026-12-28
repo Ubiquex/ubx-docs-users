@@ -37,11 +37,13 @@ until a few seconds later in the same ship run.
 ## What this actually looks like
 
 This is deliberately different from `$secret`. A `$computed` value is
-never secret material, it's an ordinary attribute of a resource this
-same proposal is already creating, guaranteed to become concrete the
-moment that resource ships. `$secret` names material that must never
-appear in cleartext at all, deferring it wouldn't change that risk, so
-it stays refused unconditionally, never deferred the way `$computed` is.
+an ordinary attribute of a resource that this same proposal creates, and
+its value ends up in the ledger. `$secret` is the name of a
+[declared secret](/concepts/secrets). Its value is read when the change is
+applied, goes to the provider, and is not written down anywhere.
+
+A `$ref` to a sensitive attribute is refused for that reason. Set both
+attributes from the same declared secret instead.
 
 ## Why it matters
 

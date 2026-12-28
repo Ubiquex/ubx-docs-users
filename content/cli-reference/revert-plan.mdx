@@ -1,13 +1,17 @@
 ---
 title: "ubx revert-plan"
-description: "Emit the reconciliation steps for an accepted revert, never applies anything itself."
+description: "List what a revert would put back, without changing anything."
 ---
 
-Once a `drift_revert` proposal is accepted, someone still has to
-actually make the correction happen in the real cloud. `ubx revert-plan`
-never does that itself, it emits exactly what needs to happen: a
-human-readable list of every changed attribute, from its current
-(drifted) value back to the value the ledger records.
+A `drift_revert` is a proposal that puts back what the ledger recorded,
+after somebody changed a resource outside ubx. `ubx revert-plan` lists
+what that means: every attribute, with the value it has and the value it
+should get.
+
+It changes nothing. To have ubx make the change, run
+[`ubx ship`](/cli-reference/ship) on the proposal, or have your assistant
+undo the [drift](/concepts/drift). Use `ubx revert-plan` if you would
+rather do it yourself.
 
 ## Usage
 
@@ -15,19 +19,22 @@ human-readable list of every changed attribute, from its current
 ubx revert-plan <proposal-id> [flags]
 ```
 
+The proposal has to be in the ledger already.
+
 ## Examples
 
 ```bash
-ubx revert-plan 2ab01fbf11e1
+ubx revert-plan 24a8c01d5a3b
 ```
 
-```bash
+```text
 --- plan ---
-s.aws_instance.web: ami: "ami-new" -> "ami-old"
-s.aws_instance.web: instance_type: "t3.large" -> "t3.medium"
+payments.fake_widget.orders: tags.env: "dev" -> "staging"
 
 make the correction above in cloud via your own tooling; ubx never makes it for you
 ```
+
+The last line is about this command. `ubx ship` does make the change.
 
 ## Flags
 
@@ -41,16 +48,9 @@ make the correction above in cloud via your own tooling; ubx never makes it for 
 
 ## Notes
 
-This command never writes a file and never touches real infrastructure,
-on purpose. Making the actual correction to the live resource is
-deliberately left to your own tooling, the executor's trust model
-doesn't yet extend to applying a revert automatically.
-
-It exits `0` when the plan is emitted, and `2` on an error. It used to
-also offer a corrective `.tf` diff with `--tf-dir`, and exit `1` when
-some of it needed manual steps. That went with writeback: there are no
-source files for ubx to correct.
+It exits `0` when it printed the list, and `2` on an error.
 
 ## See also
 
 - [Drift, Adoption & Revert](/concepts/drift)
+- [`ubx ship`](/cli-reference/ship)

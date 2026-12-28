@@ -14,14 +14,23 @@ A state file is read exactly once, at onboarding, and never touched
 again after:
 
 ```bash
-ubx scan --all --tfstate ./terraform.tfstate
+ubx scan --all --tfstate ./terraform.tfstate --stack legacy --out-dir adopt | tee adopt.log
 ```
 
-```bash
-adopted: payments.aws_db_instance.payments-db
-adopted: payments.aws_vpc.main
+```text
+adopted: legacy.fake_widget.orders -> adopt/legacy.fake_widget.orders.json
+adopted: legacy.fake_widget.main -> adopt/legacy.fake_widget.main.json
 2 adopted, 0 skipped, 0 attribute(s) redacted
-next: ubx accept <hash>  (record them as-is, zero blast radius)
+```
+
+`adopted` means here that ubx wrote a proposal. Nothing is in the ledger
+yet. There is one proposal for each resource. Each proposal builds on the one before it, so accept them in the order in
+which they were printed:
+
+```bash
+sed -n 's/^adopted: .* -> //p' adopt.log | while read -r file; do
+  ubx accept "$file" || break
+done
 ```
 
 The state file's own recorded attributes are used only to build a
@@ -44,12 +53,14 @@ Once every resource is adopted this way, the state file itself becomes
 irrelevant, ubx never opens it again:
 
 ```bash
-ubx status
+ubx status --stack legacy
 ```
 
-```bash
-payments.aws_db_instance.payments-db: adoption <hash> (accepted 2026-08-05T...)
-2 resource(s) (ledger-only, no live comparison)
+```text
+Status  legacy · 2 resources · ledger only
+
+▸ legacy.fake_widget.main · adoption · 6389f72c8df0… · just now
+▸ legacy.fake_widget.orders · adoption · f70d81cd4b96… · just now
 ```
 
 Every one of these resources is now a full, ordinary ledger entry, no

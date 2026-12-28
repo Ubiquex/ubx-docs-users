@@ -16,9 +16,9 @@ differs on:
 
 ```bash
 ~/infra/
-  .ubx/config.hcl         # github_repo = "acme/infra"
+  .ubx/config.hcl         # ledger = { store = "s3://acme-infra-ledger/" }
   prod/
-    .ubx/config.hcl       # provider = { source = "hashicorp/aws", version = "6.54.0" }
+    .ubx/config.hcl       # thirdparty_providers = { "hashicorp/aws" = "6.54.0" }
     payments/
       .ubx/config.hcl     # stack = "payments"
 ```
@@ -31,10 +31,11 @@ table and a child overrides only one, the other still inherits.
 ubx config
 ```
 
-```bash
-stack             payments        (payments/.ubx/config.hcl)
-provider.version  6.54.0          (prod/.ubx/config.hcl)
-github_repo       acme/infra      (.ubx/config.hcl)
+```text
+ledger.store = s3://acme-infra-ledger/         <- ~/infra/.ubx/config.hcl
+stack = payments                               <- ~/infra/prod/payments/.ubx/config.hcl
+thirdparty_providers."hashicorp/aws" = 6.54.0  <- ~/infra/prod/.ubx/config.hcl
+cascade stopped at: repo boundary (~/infra)
 ```
 
 Every value's own source file is named, never guessed at.

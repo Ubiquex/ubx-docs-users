@@ -1,13 +1,14 @@
 ---
 title: "ubx accept"
-description: "Accept a proposal from a file at the local tier, and append it to the ledger."
+description: "Approve a plan or a proposal file at your terminal, and write it to the ledger."
 ---
 
 Accepting is the signing moment, the point where a proposal stops being
 a draft and becomes a permanent, binding decision in the ledger.
-`ubx accept` does that at the local tier: you accept a proposal file
-yourself, at your own terminal, and the ledger records method `local`
-with your operating-system username as the approver.
+`ubx accept` does that at your own terminal, and the ledger records method
+`local` with your operating-system username as the approver. It applies
+nothing. [`ubx ship`](/cli-reference/ship) does that, and it also approves
+and applies in one step.
 
 Before anything else, accept checks whether the proposal is fresh (has
 the live resource moved since this was resolved?) and, if it destroys
@@ -17,19 +18,31 @@ can be skipped by accident.
 ## Usage
 
 ```bash
-ubx accept [proposal.json] [flags]
+ubx accept [proposal.json | hash] [flags]
 ```
+
+Give it a file, or the hash of a plan that `ubx plan`, `ubx scan`,
+`ubx restore` or `ubx terminate` saved.
 
 ## Examples
 
-Accepting a hand-written or resolved proposal directly:
+Accepting a plan by its hash:
 
 ```bash
-ubx accept proposal.json --ledger-dir .
+ubx accept 9b1825f7921e
 ```
 
-```bash
-accepted 45f63ce10849... (stack payments)
+```text
+Accept  payments · change
+
+  + fake_widget.cli create
+      name: "cli"
+
+delta: +1 ~0 -0
+
+blast radius: +1 ~0 -0
+
+accepted 9b1825f7921eb54c2d055699ed5c738eaab5b971a47a9d7aca4fe03b3bd6ec06 (stack payments)
 ```
 
 ## Flags
@@ -74,10 +87,15 @@ local read, not a real provider round trip. Reverifying live state
 against the provider, by contrast, stays opt-in, since it costs a real
 network call.
 
-A local acceptance attests only that someone with this machine's
-login ran the command. To have a human approve a change an AI agent
-proposed, use [`ubx mcp`](/cli-reference/mcp)'s approval page instead,
-which also records exactly what the approver was shown.
+A local acceptance says only that someone with this login ran the command.
+The [approval page](/cli-reference/mcp#approve-or-decline) of `ubx mcp`
+also records what the approver was shown. That page offers only the plans
+that its own server made, so a plan from the command line is accepted
+here or with `ubx ship`.
+
+An adoption, a `drift_adopt` or a `drift_revert` can't be accepted while an
+apply of the same stack is running. Accept it when that is done. With a
+[remote store](/concepts/remote-stores) ubx can't check this.
 
 Acceptances made earlier by merging or approving a pull request
 (`pr_merge`, `pr_review`) are still in the ledger and still read. Those

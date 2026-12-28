@@ -35,8 +35,8 @@ ubx init --source hashicorp/aws --provider-version 6.54.0
 
 ```bash
 + .ubx/config.hcl has been generated successfully
-    see https://github.com/Ubiquex/ubiquex-docs, cli/config
-next: write stack.ts against this provider's bindings and run `ubx plan` -- see https://github.com/Ubiquex/ubiquex-docs, cli/config
+    see https://docs.ubiquex.io/cli-reference/config
+next: write stack.ts against this provider's bindings and run `ubx plan` -- see https://docs.ubiquex.io/cli-reference/config
 ```
 
 Recovering a broken local ledger head:
@@ -95,6 +95,9 @@ ledger head cleared, 2 stale plan draft(s) removed at . -- salt preserved untouc
 </ResponseField>
 
 ## Notes
+
+`init` only suggests `ubx plan` as the next step. To work with an assistant
+instead, go on with [`ubx mcp`](/integrations/mcp).
 
 With no provider given by flag, and a real terminal on both ends, `init`
 asks briefly, three short prompts, any skippable by pressing enter,

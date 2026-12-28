@@ -13,13 +13,14 @@ destroying something for real.
 ubx why payments.aws_sqs_queue.pipeline-events
 ```
 
-```bash
-ship history:
-  attempt 1: outcome=applied
-    pending at ...
-    in_flight at ...
-    applied at ... (confirmed by reconciliation)
+```text
+▸ attempt 1 · shipped
+    payments.aws_sqs_queue.pipeline-events
+      shipped just now
 ```
+
+If something went differently, every step is listed here: what was
+started, what failed and why, and what ubx found when it looked again.
 
 Every state, recorded before the risky provider call it precedes, not
 after.
@@ -30,17 +31,23 @@ after.
 ubx terminate payments.aws_sqs_queue.pipeline-events
 ```
 
-```bash
+```text
 Plan  payments
 
   - payments.aws_sqs_queue.pipeline-events destroy
       message_retention_seconds: 345600
 
+delta: +0 ~0 -1
+
 blast radius: +0 ~0 -1
 
-ubx-proposal: 37b097a1d5e0...
-next: ubx ship 37b097a1d5e0 --confirm-destroys
+ubx-proposal: 37b097a1d5e0…
+next: ubx ship 37b097a1d5e0 --confirm-terminate
 ```
+
+`--confirm-terminate` and `--confirm-destroys` are the same flag. If
+something else in the stack still needs the queue, ubx refuses and names
+it.
 
 ## Ship it, with the required confirmation
 
@@ -50,7 +57,7 @@ ubx ship 37b097a1d5e0 --confirm-destroys
 
 ```bash
   ✓ aws_sqs_queue.pipeline-events : shipped · confirmed by reconciliation
-1 resource(s), 1 shipped, 0 failed
+1 resource(s), 1 shipped, 0 failed, 0 still unknown -- outcome: shipped
 ```
 
 Real reconciliation, ubx read back and confirmed the queue is genuinely
@@ -62,13 +69,8 @@ gone, not just that AWS returned a response.
 ubx why payments.aws_sqs_queue.pipeline-events
 ```
 
-```bash
-change 45f63ce1... created
-change 8224643b... modified
-change 37b097a1... destroyed
-```
-
-The full history is still there, permanently. `ubx status` correctly
+It lists every proposal that touched the queue, newest first. The last one
+is the destroy, and the one that created the queue is still there. `ubx status` correctly
 shows the resource as gone.
 
 ## What you just did

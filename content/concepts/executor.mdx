@@ -1,73 +1,140 @@
 ---
 title: "The Executor"
-description: "How ship actually works, and why a provider's own success is never trusted."
+description: "How a change is applied, how long it takes, and what happens when it is interrupted."
 ---
 
-A cloud provider's own API can report that a change succeeded when it
-actually didn't, or hasn't fully taken effect yet. If a tool just trusts
-that response and moves on, the ledger ends up recording something as
-real that isn't, with nobody finding out until much later.
+The executor is the part of ubx that applies an approved change.
+`ubx ship` uses it, and so does the `apply` tool of an assistant.
 
-## How it works
+## Written down before it happens
 
-`ubx ship` moves every resource through a real, recorded state machine:
-pending, in flight, applied, or failed. Each transition is written to
-disk *before* the risky provider call it precedes, not after, so a crash
-mid-attempt leaves an honest, resumable record instead of an ambiguous
-gap.
+For every resource, ubx writes each step to disk before it takes it:
+`pending`, then `in_flight`, then `applied` or `failed`. If the machine
+crashes in the middle, the record shows how far it got.
 
 ```bash
-ubx ship 8224643bbbc5...
+ubx ship
 ```
+
+```text
+  ✓ payments.fake_widget.orders  : shipped                                            0:00
+  ✓ payments.fake_widget.consumer: shipped                                            0:00
+
+2 resource(s), 2 shipped, 0 failed, 0 still unknown -- outcome: shipped · total 0:00
+```
+
+## A provider's word is not enough
+
+A provider can report success for something that didn't happen, and an
+error for something that did. ubx reads the resource again where it can,
+and records what it finds. A destroy is recorded only when the resource is
+gone. The output then says `confirmed by reconciliation`.
+
+## How long it takes
+
+As long as the provider needs. Creating a database or a cluster can take
+most of an hour. There are two limits per resource:
+
+- ubx gives up on a change it has sent after 3 hours. The result is then
+  unknown.
+- Starting the provider, reading and planning may take 5 minutes. A
+  resource that needs longer is not started, and those that don't depend
+  on it go on.
+
+The whole apply has no limit unless you set one with
+[`ubx ship --timeout`](/cli-reference/ship). A CI job needs a limit of its
+own that is long enough. If the CI system kills ubx during a create, you
+have an unknown result.
+
+If your cloud credentials are temporary and set as variables, they can
+expire during a long apply. ubx can't renew them. It gets new ones when it
+is started again.
+
+## One at a time
+
+One apply of a stack runs at a time. A second one changes nothing and says
+so:
+
+```text
+ship: nothing was applied: another apply of this stack is running (process 26152 on vm). The
+  change stays accepted: once that has ended, run `ubx ship
+  2fa1e6b3c6a558d139a7ba7a8403f7459e5f04e01f51ddbb9391d2f18da525d1`
+```
+
+This works for everything that uses the same directory on one machine. It
+doesn't work between two clones of a repository, or for a
+[remote store](/concepts/remote-stores) that two machines use. There, make
+sure yourself that only one runs.
+
+## When you stop it
+
+If you cancel an apply in your assistant, ubx finishes every change that
+it has sent, and records the result. It starts nothing else. What was left
+out says so in the record:
+
+```text
+not started: this apply was cancelled, and this attempt had not asked the provider to change
+  this resource. Apply the change again to go on with it
+```
+
+Apply the same change again, and it goes on with the rest. What is done is
+not done twice.
+
+This only works while ubx itself keeps running. If it is killed, because
+the machine goes down or because you close your assistant, it can't finish
+anything.
+
+## A create with an unknown result
+
+ubx asked the provider to create something, and was stopped before the
+answer came. The resource may be there, or not. ubx can't look it up,
+because the provider would have told it the ID in that answer. If it just
+tried again, you could end up with two databases.
+
+So it stops and asks you. On the command line:
+
+```text
+ship: nothing was applied: an earlier attempt asked for payments.fake_widget.orders to be
+  created, and nobody knows whether that went through. Look at the provider. If it is not
+  there, pass --confirm-create-again payments.fake_widget.orders. If it is there, adopt it
+  with `ubx scan --lookup` and `ubx accept`, and plan whatever else this change did not
+  apply again
+```
+
+Look in your cloud console, or with the cloud's own command line tool.
+
+**It is not there.** Say so, and ubx creates it:
 
 ```bash
-  ✓ aws_ecr_repository.container-repo : shipped
-  ✓ aws_sqs_queue.pipeline-events    : shipped · confirmed by reconciliation
-5 resource(s), 5 shipped, 0 failed, 0 still unknown -- outcome: applied
+ubx ship 2fa1e6b3c6a5 --confirm-create-again payments.fake_widget.orders
 ```
 
-"confirmed by reconciliation" means ubx actually read the resource back
-after creating it and confirmed it's genuinely real, not just that the
-provider's own call returned without an error.
+With an assistant, ask it to plan the create again. The approval page
+reminds you to look first.
 
-## Why trusting the provider's own response doesn't work
-
-A provider binary reporting "success" is one claim, made by one piece of
-software, about a real-world effect that software doesn't fully control.
-Real bugs have shipped where a resource was reported destroyed while
-still fully existing. Recording that claim as fact, with no
-verification, would let the ledger quietly diverge from reality the
-moment any provider gets it wrong.
-
-The same is true of a reported failure, which is less obvious and cost
-more. A provider error tells you the call did not complete. It does not
-tell you nothing happened. A provider can create a resource and then
-fail while handling its own response, and a real one did: the queue
-existed in the cloud, the error looked like an ordinary rejection, and
-recording it as a definite failure meant ubx did not know the resource
-existed at all. Re-running would have created a second one.
-
-So ubx reads back after a failure too, not only after a success.
-
-## What this actually looks like
-
-Re-running `ship` after a partial failure never re-attempts a resource
-that already genuinely succeeded:
+**It is there.** Have the ledger take it over. You need whatever
+identifies the resource to the provider. For many types that is the ID:
 
 ```bash
-ubx ship 8224643bbbc5...
+ubx scan --stack payments --type fake_widget --name orders \
+  --lookup '{"id":"computed-id-orders","name":"orders"}'
 ```
 
-```bash
-  ✓ aws_ecr_repository.container-repo : shipped · already applied in a prior attempt
-  ! aws_sqs_queue.pipeline-events    : provider error, retrying
+```text
+New resource found  payments.fake_widget.orders
+
+  adoption      a5290b64e318     record-only · adopts into the ledger
+
+  saved to plan store            next: ubx ship a5290b64e318
 ```
 
-It recovers each resource's own last known real state and only
-continues where genuine work actually remains.
+Ship that. It only writes to the ledger, and creates nothing.
 
-## Why it matters
+To avoid all this, don't close your assistant while something is being
+created, and don't stop the machine.
 
-"The provider said it worked" and "it actually worked" are two different
-claims. The executor only ever records the second one, verified
-directly, never assumed from the first.
+## See also
+
+- [`ubx ship`](/cli-reference/ship)
+- [Apply Records](/concepts/apply-records)
+- [Destroys](/concepts/destroys)

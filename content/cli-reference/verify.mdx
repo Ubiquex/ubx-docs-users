@@ -10,6 +10,8 @@ proposal's own hash against its own ID, every parent link, every sealed
 apply record, every redacted marker's real shape. Loopback acceptances
 need nothing extra: it re-checks them from the ledger alone.
 
+If your ledger is older than ubx v0.1.0, run it once after the upgrade.
+
 ## Usage
 
 ```bash
@@ -87,6 +89,9 @@ verify: 0 chain finding(s), 1 acceptance re-derivation(s) failed -- see above
 
 
 ## Notes
+
+Run it with a ubx that is at least as new as the newest one that wrote to
+the ledger. An older one can call a chain broken that is fine.
 
 Local (`yes`-typed) acceptances are honestly reported as
 convenience-tier, there's nothing external to independently re-derive

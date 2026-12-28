@@ -13,6 +13,23 @@ mkdir payments-k8s && cd payments-k8s
 ubx init --dynamic-source ubiquex/kubernetes --provider-version 3.0.3
 ```
 
+## Declare the password
+
+ubx refuses a password that is typed into a program. Give it a name in the
+stack's config, and say which environment variable holds the value:
+
+```bash
+cat >> .ubx/config.hcl << 'EOF'
+secrets = {
+  db_password = { env = "DB_PASSWORD" }
+}
+EOF
+export DB_PASSWORD='a-password-of-your-own'
+```
+
+The program uses the name. ubx reads the variable when you ship. See
+[Secrets](/concepts/secrets).
+
 ## Author both resources
 
 Real, generated bindings for this provider nest deeply -- Kubernetes'
@@ -44,7 +61,7 @@ schema shape, not an invented example.
     				Namespace: "payments",
     			}},
     			Data: map[string]any{
-    				"DB_PASSWORD": "changeme",
+    				"DB_PASSWORD": map[string]any{"$secret": map[string]any{"name": "db_password"}},
     			},
     		})
 
@@ -98,7 +115,7 @@ schema shape, not an invented example.
 
       const dbSecret = resource(SecretV1, "db-credentials", {
         metadata: [{ name: "db-credentials", namespace: "payments" }],
-        data: { DB_PASSWORD: "changeme" },
+        data: { DB_PASSWORD: { $secret: { name: "db_password" } } },
       });
 
       resource(DeploymentV1, "payments-worker", {
@@ -154,7 +171,7 @@ schema shape, not an invented example.
 
         db_secret = ubx.resource(SecretV1, "db-credentials", SecretV1Config(
             metadata=[SecretV1_Metadata(name="db-credentials", namespace="payments")],
-            data={"DB_PASSWORD": "changeme"},
+            data={"DB_PASSWORD": {"$secret": {"name": "db_password"}}},
         ))
 
         ubx.resource(DeploymentV1, "payments-worker", DeploymentV1Config(
@@ -197,7 +214,7 @@ ubx ship <hash>
 ```bash
   ✓ kubernetes_secret_v1.db-credentials     : shipped
   ✓ kubernetes_deployment_v1.payments-worker : shipped
-2 resource(s), 2 shipped, 0 failed
+2 resource(s), 2 shipped, 0 failed, 0 still unknown -- outcome: shipped
 ```
 
 The deployment correctly waited for the secret to ship first.

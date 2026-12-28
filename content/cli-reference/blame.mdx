@@ -18,19 +18,21 @@ ubx blame <stack>.<type>.<name> [flags]
 ## Examples
 
 ```bash
-ubx blame payments.aws_sqs_queue.pipeline-events
+ubx blame payments.fake_widget.orders
 ```
 
-```bash
-Blame  payments.aws_sqs_queue.pipeline-events
+```text
+Blame  payments.fake_widget.orders · 4 attributes
 
-▸ 1 attribute(s) · set by 8224643bbbc5... (change) · 2026-08-05T18:02:00Z
-    message_retention_seconds: 1209600
+▸ 10350a8c389a…  change · 3 attributes · root via local · just now
+    id: "computed-id-orders"
+    name: "orders"
+    · 1 provider default(s) hidden -- --all to show
 
-▸ 4 attribute(s) · set by 45f63ce10849... (change) · 2026-08-04T18:07:04Z
-    name: "pipeline-events"
-    fifo_queue: false
-    · 2 provider default(s) hidden -- --all to show
+▸ 211c62aaf1e6…  drift_adopt: changed outside ubx, and kept · 1 attribute · root via local ·
+  just now
+    attributed: unattributed (CloudTrail visibility unavailable (denied access or not logged))
+    tags.env: "prod"
 ```
 
 ## Flags

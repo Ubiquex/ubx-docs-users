@@ -1,21 +1,27 @@
 ---
 title: "ubx restore"
-description: "Reconstruct a stack exactly as it was at an earlier ledger head, as an ordinary reviewable proposal."
+description: "Take a stack back to what it was at an earlier proposal."
 ---
 
-`ubx restore` takes a ledger head, a proposal ID or an
-[alias](/cli-reference/alias), and rebuilds the stack's exact shape as
-it existed at that point: every resource that head's chain contained,
-with the config that was recorded then.
+`ubx restore` takes a proposal ID or an [alias](/cli-reference/alias), and
+plans the way back to what the stack was at that point. An assistant can
+propose the same with [`ubx mcp`](/cli-reference/mcp#go-back-to-an-earlier-state).
 
-It is resolved against current reality, not copied. A resource the
-target head had and live state does not is a **create**. One both have
-with a different value is a **change**. One live state has and the
-target head does not is a **destroy**. Blast radius and cost come out of
-the ordinary resolver, so what you review is a normal proposal.
+It goes from what the ledger has **now** to what it had **then**:
 
-This is exact-state restore, not a merge. A resource created after the
-target head is destroyed, unconditionally.
+- A resource that was there then and is gone is created.
+- One that is different now is changed back.
+- One that was added since is **destroyed**.
+
+The proposal you name counts as part of "then". Changes that failed or
+were never applied don't count.
+
+It doesn't look at the live resources. If somebody changed one by hand,
+`restore` doesn't notice, and `ubx ship` refuses to touch it. Run
+[`ubx scan`](/cli-reference/scan) first if you are not sure.
+
+A restore brings back resources and their settings. It never brings back
+the data that was in them.
 
 Like `plan`, `resolve` and `promote`, it never touches the ledger. The
 result is a hash-addressed plan file under `.ubx/plans/`, ready for
@@ -89,7 +95,7 @@ at ship time, the same double consent every destructive proposal gets.
 </ResponseField>
 
 <ResponseField name="--provider / --source / --provider-version" type="string">
-  Provider selection, same as `ubx plan`. A restore resolves against live state, so it needs a provider.
+  Provider selection, same as `ubx plan`. A restore needs the provider for its schema.
 </ResponseField>
 
 <ResponseField name="--known-dependent" type="list(string)">
@@ -109,23 +115,24 @@ at ship time, the same double consent every destructive proposal gets.
 
 ## Notes
 
-A restore is recorded as an ordinary `change` proposal carrying an
-`intent.sources[].kind` of `restore`, so its provenance says where the
-shape came from without claiming the result is identical to that head.
-The ledger stays append-only: restoring does not rewrite or remove
-anything, it adds a proposal that moves live state back.
+A restore is recorded as an ordinary `change`. Its source says that it is
+a restore, and to which proposal. Nothing in the ledger is removed or
+rewritten.
 
-### Restored resources keep their recorded provenance
+### What can't come back as it was
 
-A resource is restored with the per-resource sources the target head
-recorded for it. Provenance and configuration are read from the same
-head, so what `ubx why` reports afterwards describes the same moment the
-restored shape does. A resource the target head recorded with no sources
-is restored with none; restore does not invent any.
+- **Passwords.** The ledger has the name of a [secret](/concepts/secrets)
+  and never its value. ubx sends the value that the name has now. If the
+  ledger has no name, or the stack no longer declares it, the restore is
+  refused and lists every such attribute.
+- **IDs.** A resource that is created again gets a new ID. ubx puts the
+  new one wherever the ledger recorded that the value came from that
+  resource. An ID that somebody typed by hand stays as it is.
+- **Values the provider chose.** If no change ever set an attribute, ubx
+  doesn't put it back, and says so in the plan.
 
-That includes the `blueprint` sources recorded before blueprints were
-removed from `ubx`. A restore to such a head copies them into the new
-proposal as they were recorded. Nothing re-runs or fetches the blueprint.
+Two resources that each wait for the other can't be restored in one plan.
+ubx refuses and names them.
 
 ## See also
 

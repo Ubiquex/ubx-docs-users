@@ -59,15 +59,15 @@ Plan  payments
       message_retention_seconds: 259200
       name: "pipeline-events"
 
-delta: +1 create(s), ~0 change(s), -0 terminate(s)
+delta: +1 ~0 -0
 
 plan: ../../prod/payments/.ubx/plans/de145dd66917....json
 ubx-proposal: de145dd66917d5e74c172...
 next: ubx ship de145dd66917
 ```
 
-Now edit the program after the fact — say, doubling the retention —
-without re-drafting:
+Now edit the program, for example double the retention, and promote again
+without a new plan:
 
 ```bash
 ubx promote 0f7645e8be310a... --to ../../prod/payments
@@ -82,7 +82,7 @@ program is new intent, not a promotion. Draft it fresh
 instead, e.g. "ubx plan create_platform.go"
 ```
 
-A real, expected refusal — the accepted source proposal no longer
+ubx refuses, as it should. The accepted source proposal no longer
 describes what's actually on disk, so promoting it would silently
 claim provenance for a program it never actually ran. Draft and accept
 the new version fresh instead.

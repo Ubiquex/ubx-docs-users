@@ -201,7 +201,7 @@ Plan  payments
       policy_arn: $ref:payments.aws_iam_policy.ci-runner-access.arn
       role: $ref:payments.aws_iam_role.ci-runner.name
 
-delta: +4 create(s), ~0 change(s), -0 terminate(s)
+delta: +4 ~0 -0
 ```
 
 ## Ship it
@@ -215,7 +215,7 @@ ubx ship <hash>
   ✓ aws_iam_role.ci-runner                                    : shipped
   ✓ aws_iam_policy.ci-runner-access                           : shipped
   ✓ aws_iam_role_policy_attachment.ci-runner-access-attachment: shipped
-4 resource(s), 4 shipped, 0 failed
+4 resource(s), 4 shipped, 0 failed, 0 still unknown -- outcome: shipped
 ```
 
 The policy and attachment correctly waited for the queue and role to

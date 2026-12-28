@@ -19,10 +19,8 @@ actor:
 ubx why payments.aws_sqs_queue.pipeline-events
 ```
 
-```bash
-source: cloudtrail
-  actor: arn:aws:iam::123456789012:role/platform-admin
-  event: PutQueueAttributes, at 2026-08-04T18:02:11Z
+```text
+    source: cloudtrail -- arn:aws:iam::123456789012:role/platform-admin SetQueueAttributes at 2026-08-04T18:02:11Z
 ```
 
 ## Why guessing at who made a change doesn't work
@@ -40,9 +38,9 @@ hasn't caught up yet, or no matching event exists at all. When it does,
 that failure is recorded as its own honest, specific reason, never
 silently dropped:
 
-```bash
-source: cloudtrail_unattributed
-  reason: no_matching_event
+```text
+    source: cloudtrail_unattributed -- no matching CloudTrail event found in the
+      correlation window
 ```
 
 And if more than one real event could plausibly explain a drift, all of

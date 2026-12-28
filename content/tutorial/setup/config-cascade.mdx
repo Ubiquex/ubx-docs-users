@@ -16,15 +16,20 @@ From inside `payments/`, go up one level and write a second config:
 cd ..
 mkdir -p .ubx
 cat > .ubx/config.hcl << 'EOF'
-github_repo = "acme/infra"
+secrets = {
+  db_password = { env = "DB_PASSWORD" }
+}
 EOF
 ```
 
-You now have two real config files:
+This declares a [secret](/concepts/secrets) called `db_password`. The file
+names the environment variable that holds the value, never the value.
 
-```bash
-.ubx/config.hcl          # github_repo = "acme/infra"
-payments/.ubx/config.hcl  # stack = "payments", thirdparty_providers = { ... }
+You now have two config files:
+
+```text
+.ubx/config.hcl           # secrets = { ... }
+payments/.ubx/config.hcl  # stack = "payments", providers = { ... }
 ```
 
 ## See them merge
@@ -34,22 +39,26 @@ cd payments
 ubx config
 ```
 
-```bash
-stack             payments        (payments/.ubx/config.hcl)
-provider.version  6.54.0          (payments/.ubx/config.hcl)
-github_repo       acme/infra      (.ubx/config.hcl)
+```text
+providers.aws.source = ubiquex/aws     <- /Users/you/infra/payments/.ubx/config.hcl
+providers.aws.version = 4.0.0          <- /Users/you/infra/payments/.ubx/config.hcl
+secrets.db_password.env = DB_PASSWORD  <- /Users/you/infra/.ubx/config.hcl
+stack = payments                       <- /Users/you/infra/payments/.ubx/config.hcl
+cascade stopped at: repo boundary (/Users/you/infra)
 ```
 
-Three values, from two different files, merged into one resolved view.
-Neither file had to repeat what the other already said.
+Values from two different files, merged into one view. Neither file had to
+repeat what the other already said.
 
 ## Override one key
 
-Add a second `github_repo` inside `payments/` itself:
+Give `payments/` a variable of its own for the same secret:
 
 ```bash
 cat >> .ubx/config.hcl << 'EOF'
-github_repo = "acme/payments-only"
+secrets = {
+  db_password = { env = "PAYMENTS_DB_PASSWORD" }
+}
 EOF
 ```
 
@@ -57,10 +66,12 @@ EOF
 ubx config
 ```
 
-```bash
-stack             payments              (payments/.ubx/config.hcl)
-provider.version  6.54.0                (payments/.ubx/config.hcl)
-github_repo       acme/payments-only    (payments/.ubx/config.hcl)
+```text
+providers.aws.source = ubiquex/aws              <- /Users/you/infra/payments/.ubx/config.hcl
+providers.aws.version = 4.0.0                   <- /Users/you/infra/payments/.ubx/config.hcl
+secrets.db_password.env = PAYMENTS_DB_PASSWORD  <- /Users/you/infra/payments/.ubx/config.hcl
+stack = payments                                <- /Users/you/infra/payments/.ubx/config.hcl
+cascade stopped at: repo boundary (/Users/you/infra)
 ```
 
 The nearer file won, outright, for that one key. The parent's own value

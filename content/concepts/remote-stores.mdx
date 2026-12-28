@@ -40,8 +40,8 @@ precondition, Azure Blob's `If-None-Match` ETag condition. All three are
 real, server-side atomic guarantees, not a client-side race, and all
 three are live-verified against the real services, not just each
 provider's own documented behavior. If two people race to ship from the
-same point at the same time, exactly one wins outright, with no custom
-locking logic required to make that safe.
+same point at the same time, exactly one wins outright, and the other has
+to plan again.
 
 ### gs:// and azblob:// aren't in a default install
 
@@ -82,9 +82,26 @@ that question at all, there's no shared process table to check. Remote
 locks use a TTL instead, they expire after a stated time, and any caller
 can safely reclaim one that's expired.
 
+## Only one apply at a time, and you have to see to it
+
+On one machine, ubx makes sure that only one apply of a stack runs at a
+time. With a remote store that holds only within one `ubx mcp` server. Two
+machines that apply the same stack at once don't notice each other. A lock
+on the store protects the chain of proposals, and not the resources
+themselves.
+
+So let one place do the applying, for example one CI job that never runs
+twice at the same time. The same goes for keeping or undoing
+[drift](/concepts/drift). Locally ubx refuses that while an apply runs.
+With a remote store it can't.
+
+## Everyone needs the same ubx
+
+Everyone who uses the store has to run ubx v0.1.0 or later once one of you
+does. [Why](/install/index#before-you-start).
+
 ## Why it matters
 
 A remote store gives your whole team the same ledger, the same
-guarantees, and the same trust model as a local one, just reachable from
-anywhere, with safe, real concurrency handling built in rather than
-assumed.
+record, and the same trust model as a local one, just reachable from
+anywhere.

@@ -52,7 +52,7 @@ Plan  payments · from create_release.go
       name: "payments-migrator"
       namespace: "payments"
 
-delta: +1 create(s), ~0 change(s), -0 terminate(s)
+delta: +1 ~0 -0
 ```
 
 Recorded on the resource itself: this one's real owning provider is
@@ -66,7 +66,7 @@ ubx ship <hash>
 
 ```bash
   ✓ helm_release.payments-migrator : shipped
-1 resource(s), 1 shipped, 0 failed
+1 resource(s), 1 shipped, 0 failed, 0 still unknown -- outcome: shipped
 ```
 
 ## What you just did

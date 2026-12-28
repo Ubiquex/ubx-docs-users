@@ -61,7 +61,7 @@ ubx ship <hash>
 
 ```bash
   ✓ aws_sqs_queue.pipeline-events : shipped
-1 resource(s), 1 shipped, 0 failed
+1 resource(s), 1 shipped, 0 failed, 0 still unknown -- outcome: shipped
 ```
 
 ## Confirm prod knows nothing about it
@@ -72,7 +72,7 @@ ubx status
 ```
 
 ```bash
-0 resource(s) (ledger-only, no live comparison)
+Status · 0 resources · ledger only
 ```
 
 Genuinely empty. Dev's own ledger has no bearing on prod's at all.

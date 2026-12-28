@@ -18,11 +18,11 @@ knows. The tool only remembers what your infrastructure looks like
 ## How it works
 
 In ubx, every real change you make gets written down as a **proposal**,
-a permanent record answering three questions: what changed, why, and
-who agreed to it. "Agreed to it" means someone actually reviewed the
-change and typed `yes` to confirm it, the same way you'd approve a pull
-request before it merges. That's what "signed" means here: a real
-person's real confirmation, recorded alongside the change itself.
+a permanent record answering three questions: what changed, why, and how
+it was approved. Somebody looked at the change, and typed `yes` or pressed
+**Approve** on the [approval page](/cli-reference/mcp#approve-or-decline),
+the same way you'd approve a pull request before it merges. That's what
+"signed" means here.
 
 Every time you make a change, a new proposal gets added. Nothing ever
 replaces an older one. If you ship five changes to the same resource
@@ -89,12 +89,16 @@ Here's what asking about that resource's history actually shows you:
 ubx why payments.aws_sqs_queue.pipeline-events
 ```
 
-```bash
-change 45f63ce1... (accepted 2026-08-04, roozbeh)
-  created: message_retention_seconds = 86400
-
-change 8224643b... (accepted 2026-08-05, roozbeh)
-  modified: message_retention_seconds 86400 -> 1209600
+```text
+payments.aws_sqs_queue.pipeline-events: 2 proposal(s), newest first
+- change 8224643bbbc5… (2026-08-05T18:02:00Z): keep messages for two weeks
+    accepted by [roozbeh] via local at 2026-08-05T18:02:00Z
+    ~ payments.aws_sqs_queue.pipeline-events change
+        message_retention_seconds: 86400 -> 1209600
+- change 45f63ce10849… (2026-08-04T18:07:04Z): payments own SQS queue
+    accepted by [roozbeh] via local at 2026-08-04T18:07:04Z
+    + aws_sqs_queue.pipeline-events create
+        message_retention_seconds: 86400
 ```
 
 Both of these are real, permanent records, still sitting on disk exactly

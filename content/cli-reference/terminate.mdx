@@ -19,22 +19,42 @@ ubx terminate <address>... [flags]
 ## Examples
 
 ```bash
-ubx terminate payments.aws_sqs_queue.pipeline-events
+ubx terminate payments.fake_widget.consumer
 ```
 
-```bash
+```text
 Plan  payments
 
-  - payments.aws_sqs_queue.pipeline-events destroy
-      message_retention_seconds: 1209600
-      ...
+  - payments.fake_widget.consumer destroy
+      id: "computed-id-consumer"
+      name: "consumer"
+      password: null
+      tags.queue: "computed-id-orders"
 
-delta: +0 create(s), ~0 change(s), -1 terminate(s)
+delta: +0 ~0 -1
+
 blast radius: +0 ~0 -1
+warning: no dependent stacks were checked, so another stack may still reference
+  payments.fake_widget.consumer -- set known_dependents in .ubx/config, or pass
+  --known-dependent <ledger_dir>, to check before destroying
 
-ubx-proposal: 37b097a1d5e0...
-next: ubx ship 37b097a1d5e0 --confirm-destroys
+ubx-proposal: 408b9e5b1f0f…
+next: ubx ship 408b9e5b1f0f --confirm-terminate
 ```
+
+If something else in the stack still needs the resource, the command
+refuses and names it:
+
+```text
+terminate: resolve: destroy target is still referenced by a resource this proposal does not
+  also destroy or update: payments.fake_widget.orders is still referenced by
+  payments.fake_widget.consumer (tags.queue), which this proposal does not also destroy or
+  update
+```
+
+Name both addresses, or change the other resource first. `ubx ship` looks
+again, and refuses if the resource changed after this plan. See
+[Destroys](/concepts/destroys#when-ubx-refuses).
 
 ## Flags
 

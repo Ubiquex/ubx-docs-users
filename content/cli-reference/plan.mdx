@@ -36,11 +36,12 @@ Plan  payments · from create_platform.go
 
   + aws_sqs_queue.pipeline-events create
 
-delta: +1 create(s), ~0 change(s), -0 terminate(s)
+delta: +1 ~0 -0
+
 blast radius: +1 ~0 -0
 
-ubx-proposal: 45f63ce10849...
-next: ubx ship 45f63ce10849...
+ubx-proposal: 45f63ce10849…
+next: ubx ship 45f63ce10849
 ```
 
 Planning with no arguments, one SDK program found automatically:
@@ -91,6 +92,12 @@ Plan  payments · from create_platform.go
 </ResponseField>
 
 ## Notes
+
+A password can't be typed into a plan. Declare a
+[secret](/concepts/secrets) and use its name.
+
+The approval page of [`ubx mcp`](/cli-reference/mcp) doesn't offer plans
+made here. Approve them with `ubx ship` or `ubx accept`.
 
 The saved plan lives at `.ubx/plans/<hash>.json`, addressed by content
 hash, never a name you choose. `ubx ship <hash>` (or any unique prefix

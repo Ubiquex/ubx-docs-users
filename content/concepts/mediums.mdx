@@ -1,59 +1,56 @@
 ---
 title: "Authoring a Stack"
-description: "The SDK is the only way to author a stack, and why."
+description: "Ask an assistant for a change, or write your stack as code."
 ---
 
-There is one way to describe a change to ubx: write real code, in Go,
-TypeScript, or Python. A `resource(...)` call is a deterministic
-function call. Running your program always produces the same resolved
-delta from the same input, no interpretation step in between.
+There are two ways to describe a change to ubx. Both end in the same
+place: a plan that a person approves.
 
-## How it works
+## Ask an assistant
+
+You say what you want, and your assistant proposes it with its `plan`
+tool. This is good for single changes, and for everything you would
+otherwise look up: which attributes a type has, what is there now, what
+depends on it.
+
+An assistant may write the same request down differently the next time.
+That doesn't matter here, because you approve the exact change it wrote
+and nothing else.
+
+Start with [Your first approved change](/integrations/mcp).
+
+## Write code
+
+You write the stack in Go, TypeScript or Python, and `ubx plan` runs it.
+The same program always gives the same result:
 
 ```bash
 ubx plan create_platform.go
 ```
 
-```bash
-resolved: payments: 1 create(s), 0 change(s), 0 terminate(s)
-```
+This is good for a stack that you keep in version control and use in
+several environments. [`ubx promote`](/cli-reference/promote) works with
+programs only.
 
-Bare `ubx plan`, with no argument at all, auto-detects a lone
-SDK program in the current directory and plans it directly -- see the
-[`ubx plan` reference](/cli-reference/plan) for the exact detection
-rule.
+`ubx plan` without an argument finds the program by itself if there is
+only one. See the [`ubx plan` reference](/cli-reference/plan) for the
+rule, and [The SDK](/concepts/sdk-depth) for the code.
 
-## Markdown, chat, and diagram used to exist
+## Both together
 
-Earlier versions of ubx also supported three other ways to author a
-stack: writing prose that an LLM drafted into a proposal, a live chat
-conversation with the same drafting behind it, and drawing topology in
-a D2 diagram that a structural parser read directly. All three are
-gone.
+The ledger doesn't mind who proposed what. Your program does, though. It
+says what it says until you edit it. If an assistant changes something
+that your program also sets, the next `ubx plan` proposes to change it
+back. For a stack that lives in code, change the code.
 
-Markdown and chat shared the same real problem: an LLM asked to draft
-the same document twice is not guaranteed to draft it the same way
-twice. That breaks the project's own first invariant -- what applies is
-exactly what was signed -- for any proposal built from a medium that
-might not produce the same signed content on a later run. The SDK has
-no interpretation step to be nondeterministic in.
+## Gone
 
-Diagram was never a complete medium in the first place: it could only
-ever express topology (which resources exist, how they depend on each
-other), never a resource's own configuration. A diagram-authored
-resource with any schema-required attribute had nothing that could set
-it. Its read direction lasted longer: `ubx render` drew a stack's
-current shape as a D2 diagram, generated FROM ledger state rather than
-authored INTO it. That is gone too. Once an agent authors changes and
-the ledger records them, nobody was reading a committed projection;
-`ubx status` and `ubx why` answer what exists and how it got there.
+Earlier versions could also draft a stack from Markdown, from `ubx chat`
+and from a D2 diagram. These are gone, and so is `ubx render`, which drew
+one. [`ubx status`](/cli-reference/status) and
+[`ubx why`](/cli-reference/why) show what exists and how it got there.
 
-## Why it matters
+## See also
 
-Every resolved delta looks the same to the rest of ubx after this
-point, regardless of what produced it: review, signing, and shipping
-work identically. What changed is only where "produced it" can mean
-now. See [The SDK](/concepts/sdk-depth) for what authoring in Go,
-TypeScript, or Python actually looks like, and
-[The Trust Boundary](/concepts/trust-boundary) for what stays
-deterministic and what a human still has to sign.
+- [The Trust Boundary](/concepts/trust-boundary)
+- [`ubx mcp`](/cli-reference/mcp)

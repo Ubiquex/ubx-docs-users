@@ -9,12 +9,13 @@ each and shows what actually happens.
 ## Option A: adopt the new reality
 
 ```bash
-ubx ship 8224643b...
+ubx ship 8224643bbbc5
 ```
 
-```bash
-  ✓ aws_sqs_queue.pipeline-events : shipped
-1 resource(s), 1 shipped, 0 failed
+```text
+Ship  payments · 1m old · +0 create(s) ~0 change(s) -0 terminate(s)
+accepted 8224643bbbc5… (stack payments) via local plan
+8224643bbbc5… (drift_adopt) -- record-only, nothing to execute -- ✓ resolved
 ```
 
 Nothing changed on AWS, this was record-only. Confirm the ledger now
@@ -36,17 +37,18 @@ If you'd rather restore the original value, you'd ship the other
 proposal instead:
 
 ```bash
-ubx ship c53c22fa...
+ubx ship c53c22fa7e10
 ```
 
 ```bash
   ✓ aws_sqs_queue.pipeline-events : shipped
-1 resource(s), 1 shipped, 0 failed
+1 resource(s), 1 shipped, 0 failed, 0 still unknown -- outcome: shipped
 ```
 
-This one is real, it genuinely calls AWS to set the retention back to
-`1209600`. Only run one of the two, never both, they resolve the same
-drift in opposite directions.
+This one calls AWS, and sets the retention back to `1209600`.
+
+You can only ship one of the two. Once one is in the ledger, ubx refuses
+the other, because it was made for the ledger as it was before.
 
 ## See who actually made the change
 
@@ -54,14 +56,14 @@ drift in opposite directions.
 ubx why payments.aws_sqs_queue.pipeline-events
 ```
 
-```bash
-source: cloudtrail
-  actor: arn:aws:iam::123456789012:role/platform-admin
-  event: SetQueueAttributes, at 2026-08-06T...
-```
+If your account has CloudTrail, and ubx may read it, the change is shown
+with who made it, the name of the event, and when it happened. That is
+part of the ledger from then on.
 
-If your account has CloudTrail visibility, the real actor who made the
-hand-change shows up here, permanently.
+CloudTrail needs a few minutes until an event shows up. If you ship the
+adoption too early, the ledger records that nobody is known, and it stays
+that way. `ubx ship` warns you about this. Scan again a few minutes later
+instead.
 
 ## What you just did
 

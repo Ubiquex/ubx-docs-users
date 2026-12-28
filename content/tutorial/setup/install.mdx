@@ -14,11 +14,13 @@ Two real ways to install, pick one.
 <Tabs>
   <Tab title="GitHub Releases">
     ```bash
-    curl -L https://github.com/Ubiquex/ubiquex/releases/latest/download/ubx_<version>_<os>_<arch>.tar.gz | tar xz
+    curl -LO https://github.com/Ubiquex/ubiquex/releases/download/v0.1.0/ubx_0.1.0_<os>_<arch>.tar.gz
+    tar xzf ubx_0.1.0_<os>_<arch>.tar.gz ubx
     sudo mv ubx /usr/local/bin/
     ```
-    Replace `<version>`, `<os>` (`darwin` or `linux`), and `<arch>`
-    (`amd64` or `arm64`) to match your machine.
+    Replace `<os>` (`darwin` or `linux`) and `<arch>` (`amd64` or `arm64`)
+    to match your machine. [Install](/install) has the commands for each
+    platform, with a checksum check.
   </Tab>
   <Tab title="Build from source">
     ```bash
@@ -38,7 +40,7 @@ ubx version
 ```
 
 ```bash
-0.2.0+8f2a1b3
+0.1.0+8f2a1b3
 ```
 
 ## Create a stack directory
@@ -75,7 +77,7 @@ stack = "payments"
 providers = {
   "aws" = {
     source  = "ubiquex/aws"
-    version = "3.0.0"
+    version = "4.0.0"
   }
 }
 ```
@@ -102,7 +104,7 @@ ubx config
 
 ```bash
 providers.aws.source = ubiquex/aws  <- /Users/you/payments/.ubx/config.hcl
-providers.aws.version = 3.0.0       <- /Users/you/payments/.ubx/config.hcl
+providers.aws.version = 4.0.0       <- /Users/you/payments/.ubx/config.hcl
 stack = payments                    <- /Users/you/payments/.ubx/config.hcl
 cascade stopped at: filesystem root (/)
 ```

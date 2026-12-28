@@ -32,7 +32,7 @@ ubx ship <hash-a>
 
 ```bash
   ✓ aws_sqs_queue.queue-a : shipped
-1 resource(s), 1 shipped, 0 failed
+1 resource(s), 1 shipped, 0 failed, 0 still unknown -- outcome: shipped
 ```
 
 Terminal 2, run right after:
@@ -41,9 +41,11 @@ Terminal 2, run right after:
 ubx ship <hash-b>
 ```
 
-```bash
-ship: expected 45f63ce1... -- the ledger's head has moved since this
-proposal was resolved; re-resolve and try again
+```text
+ship: this plan was resolved against ledger head 45f63ce10849…, and the ledger is now at
+  6818098a6e08… -- the ledger moved after `ubx plan` ran, so shipping this plan would append
+  onto a position that is no longer the head. Re-run `ubx plan` to resolve against the
+  current head, then ship that
 ```
 
 The second one refuses, cleanly, because the first one already won the
@@ -58,16 +60,23 @@ ubx ship <hash-b>
 
 ```bash
   ✓ aws_sqs_queue.queue-b : shipped
-1 resource(s), 1 shipped, 0 failed
+1 resource(s), 1 shipped, 0 failed, 0 still unknown -- outcome: shipped
 ```
 
 Re-resolved against the new head, it ships cleanly.
+
+<Warning>
+  The store protects the chain of proposals. It doesn't make two applies
+  wait for each other. Two proposals that follow one another can still be
+  applied at the same time from two machines. Let
+  [one place do the applying](/concepts/remote-stores).
+</Warning>
 
 ## What you just did
 
 You caused a real race between two writers against a real remote
 store, and watched the object store's own atomic create-only write
-decide the winner, no custom locking logic, no silent data loss.
+decide the winner. Neither proposal was lost.
 
 ## Next
 

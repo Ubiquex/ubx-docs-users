@@ -40,10 +40,8 @@ ubx ship <hash>
 ubx why payments.kubernetes_secret_v1.db-credentials
 ```
 
-```bash
-source: k8s_audit
-  actor: system:serviceaccount:payments:deployer
-  event: patch, at ...
+```text
+    source: k8s_audit -- system:serviceaccount:payments:deployer patch at ...
 ```
 
 Kubernetes' own real identity string, and its own real verb vocabulary

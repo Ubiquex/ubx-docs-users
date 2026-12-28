@@ -1,20 +1,11 @@
 ---
 title: "ubx ship"
-description: "Execute an accepted proposal or plan against real infrastructure."
+description: "Apply a plan or an approved proposal to real infrastructure."
 ---
 
-The one command that changes real infrastructure. Every other command,
-`plan`, `resolve`, `why`, `status`, only ever reads the ledger or
-records something for later review. `ship` is where a signed decision
-actually reaches a real cloud provider.
-
-It executes either an already-accepted proposal (the review and
-signing already happened, this runs immediately) or a plan `ubx plan`
-saved (the receipt renders again here, and this is the actual signing
-moment for that path). Every resource moves through a real, recorded
-state machine, and nothing a provider reports is trusted until ubx
-reads the resource back and confirms it genuinely matches. See
-[The Executor](/concepts/executor) for the full mechanism.
+`ubx ship` changes real infrastructure. On the command line it is the only
+command that does. An assistant uses the `apply` tool of
+[`ubx mcp`](/cli-reference/mcp) instead, which works the same way.
 
 ## Usage
 
@@ -22,37 +13,41 @@ reads the resource back and confirms it genuinely matches. See
 ubx ship [hash] [flags]
 ```
 
-`hash` is optional. Omitted, it resolves to the most recent unshipped
-plan for the current stack. It's looked up two ways: first as an
-already-accepted proposal in the ledger (shipped immediately, no
-further confirmation needed, since accepting it already was the consent
-moment), then as a plan saved by `ubx plan` (the full receipt renders
-again and a typed `yes` is required, this prompt *is* the signing
-moment for that path).
+`hash` is the ID that `ubx plan` printed, or the start of it. Without one,
+ubx takes the latest plan of the current stack, and shows which one that
+is.
+
+- **A plan** is shown to you once more, and you type `yes`. That is your
+  approval, and ubx writes it to the ledger. Then it applies the change.
+- **A proposal that is already approved**, for example with
+  [`ubx accept`](/cli-reference/accept), is applied at once.
 
 ## Examples
 
-Shipping an already-accepted proposal:
-
 ```bash
-ubx ship 8224643bbbc5...
+ubx ship 2fadcf00622d
 ```
 
-```bash
-  ✓ aws_ecr_repository.container-repo : shipped
-  ✓ aws_sqs_queue.pipeline-events    : shipped · confirmed by reconciliation
-5 resource(s), 5 shipped, 0 failed, 0 still unknown -- outcome: applied
+```text
+Ship  payments · 0s old · +2 create(s) ~0 change(s) -0 terminate(s)
+accepted 2fadcf00622d… (stack payments) via local plan
+  ✓ payments.fake_widget.orders  : shipped                                            0:00
+
+  ✓ payments.fake_widget.consumer: shipped                                            0:00
+
+2 resource(s), 2 shipped, 0 failed, 0 still unknown -- outcome: shipped · total 0:00
 ```
 
-Shipping a destroy, both required confirmations:
+A destroy needs a second yes:
 
 ```bash
-ubx ship 37b097a1d5e0 --confirm-destroys --yes
+ubx ship 408b9e5b1f0f --confirm-destroys
 ```
 
-```bash
-  ✓ aws_ecr_repository.container-repo: shipped · confirmed by reconciliation
-2 resource(s), 2 shipped, 0 failed, 0 still unknown -- outcome: applied
+```text
+  ✓ payments.fake_widget.consumer: shipped · confirmed by reconciliation              0:00
+
+1 resource(s), 1 shipped, 0 failed, 0 still unknown -- outcome: shipped · total 0:00
 ```
 
 ## Flags
@@ -66,7 +61,11 @@ ubx ship 37b097a1d5e0 --confirm-destroys --yes
 </ResponseField>
 
 <ResponseField name="--yes">
-  Skip the interactive `yes` prompt (for CI/scripts). The receipt still renders. Required on a non-TTY.
+  Skip the `yes` prompt, for CI and scripts. Required without a terminal. It doesn't cover `--confirm-create-again`.
+</ResponseField>
+
+<ResponseField name="--confirm-create-again" type="list(string)">
+  The address of a resource to create although an earlier attempt may have created it. It says that you looked at the provider, and it is not there. Repeat it for each resource. See [below](#when-nobody-knows-whether-a-create-worked).
 </ResponseField>
 
 <ResponseField name="--json">
@@ -101,54 +100,77 @@ ubx ship 37b097a1d5e0 --confirm-destroys --yes
   JSON object configuring the provider, e.g. `{"region":"us-east-1"}` (default `{}`).
 </ResponseField>
 
-<ResponseField name="--timeout" type="string" default="5m">
-  Overall timeout for the run (default `5m0s`).
+<ResponseField name="--timeout" type="string">
+  Start no resource after this time, and finish those that have begun. Without it, the whole run has no limit.
 </ResponseField>
 
-## When a resource comes back unverified
+## How long it takes
 
-Most failures are plain: the provider rejected something, ubx reads the
-resource back, confirms nothing changed, and records a failure you can
-fix and re-ship.
+A run takes as long as the provider needs. A database or a cluster can
+take most of an hour. ubx gives up on one resource after 3 hours, and its
+result is then unknown. Before a change is sent, each resource has 5
+minutes for starting the provider, reading and planning.
 
-A create is different, because there is nothing to read back yet. The
-attributes that identify a resource come from the result of the call
-that just failed, so if that call reached the provider and then failed,
-ubx genuinely does not know whether the resource was created. It says
-so rather than guessing:
+There is no limit for the whole run. **If you used to rely on one in CI,
+set it yourself.** `--timeout` is the gentle way. After that time ubx
+starts nothing new, and finishes what it has begun:
 
-```bash
-  ! payments.aws_sqs_queue.events : encode new state: unknown type
-  ? payments.aws_sqs_queue.events : this resource may exist: the create call was made and its
-    outcome is unknown. Nothing is recorded for it, so a re-ship would create another. Check
-    the provider, and if it is there, adopt it with:
-    ubx scan --stack payments --type aws_sqs_queue --name events --lookup '<identifying attributes>'
+```text
+  ✓ payments.fake_widget.t1: shipped                                            0:10
+
+  ! payments.fake_widget.t2: not started: the time for this apply ran out, and this
+    attempt had not asked the provider to change this resource. Apply the change again to
+    go on with it
 ```
 
-The first line is the provider's own error, which says what went wrong.
-The second says what it means for the resource.
+If your CI system kills the job instead, a create that was running ends
+with an unknown result. Give the job more time than `--timeout`.
 
-Do not simply re-run `ship`. Check the provider first. If the resource
-is not there, re-ship normally. If it is, run the `ubx scan` command
-from the message: on an address the ledger has never seen, `scan`
-produces an adoption proposal, and shipping an adoption records the
-resource without calling the provider at all, so there is no second
-create. After that the resource is tracked normally and the original
-plan no longer tries to create it.
+## One run at a time
 
-`--lookup` takes the attributes that identify the resource to the
-provider, which vary by resource type: an `aws_sqs_queue` is identified
-by its `queue_url`, not an `id`. If you supply the wrong ones, the
-error names what it expected.
+One apply of a stack runs at a time, those of an assistant included. A
+second one is refused and changes nothing. That holds for everything that
+uses the same directory on one machine. It doesn't hold between two clones
+of a repository, or for a [remote store](/concepts/remote-stores). There,
+make sure yourself that only one runs.
+
+## Before anything is changed
+
+- Every resource that is to be destroyed is read first. If one is not what
+  you approved, [nothing is applied](/concepts/destroys#when-ubx-refuses).
+- A resource that is to be modified is read right before. If it changed
+  since the plan was made, ubx leaves it alone.
+- The [secrets](/concepts/secrets) that the change uses are read from the
+  environment of `ubx ship`. If one is missing, nothing is approved or
+  applied.
+
+## When nobody knows whether a create worked
+
+If ubx is killed while it creates something, or the provider fails in the
+middle, the resource may exist without ubx knowing. `ubx ship` then
+doesn't create it again by itself. In a terminal it asks you. Without one
+it refuses:
+
+```text
+ship: nothing was applied: an earlier attempt asked for payments.fake_widget.orders to be
+  created, and nobody knows whether that went through. Look at the provider. If it is not
+  there, pass --confirm-create-again payments.fake_widget.orders. If it is there, adopt it
+  with `ubx scan --lookup` and `ubx accept`, and plan whatever else this change did not
+  apply again
+```
+
+Look at the provider first.
+[A create with an unknown result](/concepts/executor#a-create-with-an-unknown-result)
+has the steps for both cases.
 
 ## Notes
 
-`ship` is safe to re-run. A resource that already shipped in a prior
-attempt is skipped, not re-attempted, and its real output is recovered
-from the ledger so any still-pending dependent can proceed correctly
-even after a crash mid-run. See [The Executor](/concepts/executor) for
-why neither a provider's reported success nor its reported failure is
-trusted at face value.
+You can run `ubx ship` again after a failure. What is done is skipped, and
+the rest goes on.
+
+`ubx ship` also applies a `drift_revert`, which puts back what the ledger
+recorded. For an adoption or a `drift_adopt` there is nothing to apply.
+Shipping one writes it to the ledger, and that is all.
 
 ## See also
 

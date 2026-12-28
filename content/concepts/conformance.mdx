@@ -14,13 +14,13 @@ exactly that, empirically, against real cloud accounts.
 The harness checks every resource type against four distinct failure
 patterns, each one a real bug class this project has actually hit:
 
-- **Identity-shape lies** — a read-back that looks complete but is
+- **Identity-shape lies**: a read-back that looks complete but is
   missing or malformed identity fields, silently breaking future lookups.
-- **Sensitive-flag-vs-echo lies** — a provider claims an attribute is
+- **Sensitive-flag-vs-echo lies**: a provider claims an attribute is
   sensitive but still echoes the real value back in a response.
-- **Destroy-honesty lies** — a destroy call reports success while the
+- **Destroy-honesty lies**: a destroy call reports success while the
   resource, read back immediately after, still genuinely exists.
-- **Drift-detectability lies** — a real, live change to a resource that
+- **Drift-detectability lies**: a real, live change to a resource that
   a scan fails to notice at all.
 
 ## Two execution tiers

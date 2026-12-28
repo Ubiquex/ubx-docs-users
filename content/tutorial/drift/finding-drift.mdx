@@ -24,10 +24,10 @@ Nothing in the ledger knows this happened yet.
 ubx status --drift --stack payments
 ```
 
-```bash
+```text
 Drift  payments · 1 of 1 resource(s) drifted
 
-drifted: payments.aws_sqs_queue.pipeline-events: change 45f63ce1...
+drifted: payments.aws_sqs_queue.pipeline-events: change 45f63ce10849… (accepted 2026-08-04T18:07:04Z)
     ~ message_retention_seconds: 1209600 -> 345600
     next: ubx scan --propose both
 
@@ -43,15 +43,15 @@ That gap is drift, named honestly, not silently ignored.
 ubx scan --stack payments --propose both
 ```
 
-```bash
+```text
 Drift found  payments.aws_sqs_queue.pipeline-events
 
-  drift_adopt   8224643b...     record-only · records reality as signed
+  drift_adopt   8224643bbbc5     record-only · records reality as signed
       ~ 1 attribute(s) changed: message_retention_seconds
-  drift_revert  c53c22fa...     restores the ledger's own recorded state
+  drift_revert  c53c22fa7e10     restores the ledger's own recorded state
       ~ 1 attribute(s) changed: message_retention_seconds
 
-  saved to plan store            next: ubx ship 8224643b...  (or ubx ship c53c22fa...)
+  saved to plan store            next: ubx ship 8224643bbbc5  (or c53c22fa7e10)
 ```
 
 Two real proposals, drafted side by side. Nothing decided anything for

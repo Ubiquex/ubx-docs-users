@@ -8,6 +8,11 @@ references, their own subnet, their own security group rule, pointing
 at a resource that's about to disappear. Nothing in *your* stack would
 ever show that danger. The reference lives entirely in theirs.
 
+This page is about other stacks. Inside a stack you don't have to do
+anything. ubx always
+[refuses a destroy](/concepts/destroys#when-ubx-refuses) if something in
+the same stack still needs the resource.
+
 ## How it works
 
 Before a destroy resolves, ubx checks whether any *other* stack you name

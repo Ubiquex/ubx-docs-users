@@ -112,7 +112,7 @@ Plan  payments
       topic: $ref:payments.google_pubsub_topic.pipeline-events.id
       ack_deadline_seconds: 30
 
-delta: +2 create(s), ~0 change(s), -0 terminate(s)
+delta: +2 ~0 -0
 ```
 
 The subscription's `topic` isn't a guessed name, it's a real reference,
@@ -127,7 +127,7 @@ ubx ship <hash>
 ```bash
   ✓ google_pubsub_topic.pipeline-events        : shipped
   ✓ google_pubsub_subscription.pipeline-events-worker : shipped
-2 resource(s), 2 shipped, 0 failed
+2 resource(s), 2 shipped, 0 failed, 0 still unknown -- outcome: shipped
 ```
 
 ## What you just did

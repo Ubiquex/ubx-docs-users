@@ -21,13 +21,14 @@ ubx config [--stack <stack>]
 ubx config
 ```
 
-```bash
-stack             payments        (payments/.ubx/config.hcl)
-provider.version  6.54.0          (prod/.ubx/config.hcl)
-github_repo       acme/infra      (.ubx/config.hcl)
-
-cascade stopped: repo boundary (/Users/roozbeh/infra)
+```text
+ledger.store = s3://acme-infra-ledger/         <- ~/infra/.ubx/config.hcl
+stack = payments                               <- ~/infra/prod/payments/.ubx/config.hcl
+thirdparty_providers."hashicorp/aws" = 6.54.0  <- ~/infra/prod/.ubx/config.hcl
+cascade stopped at: repo boundary (~/infra)
 ```
+
+ubx prints full paths. They are shortened here.
 
 With a remote ledger store configured, the resolved address derives too:
 
@@ -36,8 +37,22 @@ ubx config --stack payments
 ```
 
 ```bash
-ledger address (stack "payments"): s3://acme-infra-ledger/payments
+ledger address (stack "payments"): s3://acme-infra-ledger/payments/
 ```
+
+## Secrets
+
+`secrets` declares the passwords a stack may use. Each has a name, and the
+environment variable that holds the value. The value itself never goes
+into the file:
+
+```hcl
+secrets = {
+  db_password = { env = "PAYMENTS_DB_PASSWORD" }
+}
+```
+
+See [Secrets & Redaction](/concepts/secrets).
 
 ## Flags
 

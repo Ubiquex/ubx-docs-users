@@ -33,28 +33,30 @@ Ledger-only, every stack:
 ubx status
 ```
 
-```bash
-payments.aws_sqs_queue.pipeline-events: change 45f63ce1... (accepted 2026-08-04T18:07:04Z)
-2 resource(s) (ledger-only, no live comparison)
+```text
+Status · 2 resources · ledger only
+
+▸ payments.fake_widget.db · change · 6a09ee8e11e7… · just now
+▸ payments.fake_widget.orders · change · d722a9332249… · just now
 ```
 
 Comparing against live reality:
 
 ```bash
-ubx status --drift --stack payments
+ubx status --drift
 ```
 
-```bash
-Drift  payments · 1 of 5 resource(s) drifted
+```text
+Drift  1 of 1 resource(s) drifted
 
-drifted: payments.aws_sqs_queue.pipeline-events: change 45f63ce1...
-    ~ message_retention_seconds: 86400 -> 1209600
+drifted: payments.fake_widget.orders: change d722a9332249… (accepted 2026-12-28T13:53:30Z)
+    ~ tags.env: "production" -> "dev"
     next: ubx scan --propose both
 
-4 clean (--all to show)
-
-5 resource(s), 1 drifted, 0 unreadable
+1 resource(s), 1 drifted, 0 unreadable
 ```
+
+Clean resources are only counted, unless you add `--all`.
 
 ## Flags
 
@@ -97,6 +99,12 @@ Exit code is a real CI contract: `0` if clean, `1` if anything drifted,
 resource that fails to read (a launch failure, a missing lookup key)
 never aborts the whole walk, it's recorded as unreadable and the report
 continues.
+
+`clean` covers what the provider returned. A sensitive attribute that the
+provider returned no value for is listed as `not known`, because nobody
+can tell whether it changed. An ordinary attribute that the provider
+doesn't return can come back just as ubx sent it, and a change to it is
+not seen.
 
 ## See also
 

@@ -10,40 +10,31 @@ different way.
 ## Discover by tag
 
 ```bash
-ubx scan --discover --tag team=payments --stack payments
+ubx scan --discover --tag team=payments --stack payments --out-dir adopt | tee adopt.log
 ```
 
-```bash
-found 4 resource(s) matching team=payments, not yet in the ledger
-next: ubx accept <hash>  (record them as-is, zero blast radius)
-```
-
-Real ARNs, enumerated directly from AWS's own tagging API.
+The resources come from AWS's own tagging API. ubx writes one proposal for
+each into `adopt/`. Nothing is in the ledger yet.
 
 ## Preview the grouping first
 
 Before committing to a stack name:
 
 ```bash
-ubx scan --discover --suggest-stacks --tag team=payments
-```
-
-```bash
-suggested grouping (by tag "team"):
-  payments: 4 resource(s)
+ubx scan --discover --suggest-stacks --stack-tag team --tag team=payments
 ```
 
 Read-only, nothing written yet.
 
 ## Accept what you found
 
-```bash
-ubx accept <hash>
-```
+Each proposal builds on the one before it, so accept them in the order in
+which they were printed:
 
 ```bash
-accepted <hash> (stack payments)
-4 resource(s) adopted, 0 changed
+sed -n 's/^adopted: .* -> //p' adopt.log | while read -r file; do
+  ubx accept "$file" || break
+done
 ```
 
 ## What you just did
