@@ -1,129 +1,111 @@
 ---
 title: "The executor and real destroys"
-description: "Watch the real state machine, then destroy something for real."
+description: "See how a change was applied, and then remove the queues."
 ---
 
-Every resource you've shipped moved through a real, recorded state
-machine. This tutorial shows it directly, then closes out by
-destroying something for real.
+This uses the two queues from [the first page](/tutorial/aws/first-resource).
 
-## Ship something and watch the transitions
+## How a change was applied
 
-If your assistant has [the ubx tools](/integrations/mcp), ask it what
-happened when the queue was created. Its `why` tool gives every step:
-
-```json
-"steps": [
-  {
-    "attempt": 1,
-    "address": "payments.fake_widget.orders",
-    "states": [
-      { "state": "pending", "at": "2026-12-28T18:15:36Z" },
-      { "state": "in_flight", "at": "2026-12-28T18:15:36Z" },
-      { "state": "applied", "at": "2026-12-28T18:15:36Z" }
-    ]
-  }
-]
-```
-
-This one is from our practice provider. If something went differently, it
-is listed here: what was started, what failed and why, and what ubx found
-when it looked again.
-
-Without an assistant, the same steps are under `transitions` in the
+ubx writes down each step before it takes it. They are in the
 [apply record](/concepts/apply-records):
 
 ```bash
 jq '.resources[].transitions' ledger/applies/*.attempt-1.apply.json
 ```
 
-Every state, recorded before the risky provider call it precedes, not
-after.
+One resource looks like this:
 
-## Plan the destroy
+```json
+[
+  { "state": "pending", "at": "2027-01-01T13:26:27Z" },
+  { "state": "in_flight", "at": "2027-01-01T13:26:27Z" },
+  { "state": "applied", "at": "2027-01-01T13:26:32Z" }
+]
+```
 
-If your assistant has [the ubx tools](/integrations/mcp), ask it to remove
-the queue, and approve that on the page. To do it by hand, name the queue
-in a file, `remove-queue.json`:
+If something went wrong, you see here how far it got. An assistant reads
+the same with its `why` tool.
+
+## Try to remove one queue
+
+Save this as `remove.json`:
 
 ```json
 {
   "schema_version": 1,
   "kind": "ubx:intent/v1",
   "stack": "payments",
-  "intent": { "summary": "Remove the queue" },
-  "destroys": ["payments.aws_sqs_queue.pipeline-events"]
+  "intent": { "summary": "Remove the dead-letter queue" },
+  "destroys": ["payments.aws_sqs_queue.dead-letters"]
 }
 ```
 
 ```bash
-ubx plan remove-queue.json
+ubx plan remove.json
 ```
 
 ```text
-Plan  payments · from remove-queue.json
-
-  - payments.aws_sqs_queue.pipeline-events destroy
-      …
-      message_retention_seconds: 1209600
-      name: "pipeline-events"
-
-delta: +0 ~0 -1
-
-blast radius: +0 ~0 -1
-warning: no dependent stacks were checked, so another stack may still reference
-  payments.aws_sqs_queue.pipeline-events -- set known_dependents in .ubx/config, or pass
-  --known-dependent <ledger_dir>, to check before destroying
-
-ubx-proposal: a2ca1b07f67a…
-next: ubx ship a2ca1b07f67a --confirm-destroys
+plan: resolve: destroy target is still referenced by a resource this proposal does not also
+  destroy or update: payments.aws_sqs_queue.dead-letters is still referenced by
+  payments.aws_sqs_queue.orders (redrive_policy.deadLetterTargetArn), which this proposal does
+  not also destroy or update
 ```
 
-If something else in the stack still needs the queue, ubx refuses and
-names it. The policy from [the first page](/tutorial/aws/first-resource)
-does, because it has the queue's ARN in it. If you still have that policy,
-add these two to `destroys`:
+ubx refuses, because the other queue still needs it.
+
+## Remove both
+
+Put both into `destroys`:
 
 ```json
-"payments.aws_iam_policy.ci-runner-access",
-"payments.aws_iam_role_policy_attachment.ci-runner-access-attachment"
+"destroys": ["payments.aws_sqs_queue.dead-letters", "payments.aws_sqs_queue.orders"]
 ```
 
-## Ship it, with the required confirmation
+```bash
+ubx plan remove.json
+```
+
+The plan lists every value of both queues, and ends like this:
+
+```text
+delta: +0 ~0 -2
+
+blast radius: +0 ~0 -2
+warning: no dependent stacks were checked, so another stack may still reference
+  payments.aws_sqs_queue.orders, payments.aws_sqs_queue.dead-letters -- name the stacks that
+  depend on this one in the known_dependents of its settings, or pass --known-dependent
+  <ledger_dir>, to check before destroying
+
+ubx-proposal: bec5b8c4203a…
+next: ubx ship bec5b8c4203a --confirm-destroys
+```
+
+Ship it with the flag that it asks for:
 
 ```bash
-ubx ship a2ca1b07f67a --confirm-destroys
+ubx ship bec5b8c4203a --confirm-destroys
 ```
 
 ```text
-  ✓ payments.aws_sqs_queue.pipeline-events: shipped · confirmed by reconciliation              0:00
+  ✓ payments.aws_sqs_queue.orders      : shipped · confirmed by reconciliation              0:05
 
-1 resource(s), 1 shipped, 0 failed, 0 still unknown -- outcome: shipped · total 0:00
+  ✓ payments.aws_sqs_queue.dead-letters: shipped · confirmed by reconciliation              0:05
+
+2 resource(s), 2 shipped, 0 failed, 0 still unknown -- outcome: shipped · total 0:10
 ```
 
-Real reconciliation, ubx read back and confirmed the queue is genuinely
-gone, not just that AWS returned a response.
+`confirmed by reconciliation` means that ubx looked, and the queues are
+gone. The queue that needed the other one went first.
 
-## Confirm the tombstone
+## The history stays
 
-Ask your assistant about the queue again. The answer lists every proposal
-that touched it, newest first. The destroy is on top, and the one that
-created the queue is still there. `stacks` and `state` don't list the queue
-any more.
-
-In a terminal, the destroy is one more file in `ledger/proposals`, and
-[`ubx verify`](/cli-reference/verify) counts it.
-
-## What you just did
-
-You watched the real executor state machine directly, and destroyed a
-real resource with real, required friction, confirmed by an honest
-read-back, not a trusted claim.
+The destroy is one more file in `ledger/proposals`. The ones that made the
+queues are still there, and an assistant can still tell you who approved
+them.
 
 ## Next
 
-You've completed the AWS track.
-
-<Card title="GCP" icon="google" href="/tutorial/gcp">
-  The same patterns against real Google Cloud infrastructure.
+<Card title="Google Cloud" icon="google" href="/tutorial/gcp">
+  The same on Google Cloud.
 </Card>

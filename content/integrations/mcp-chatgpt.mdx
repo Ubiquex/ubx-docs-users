@@ -15,7 +15,7 @@ The desktop app shares its MCP settings with Codex, OpenAI's coding agent.
 
 In the desktop app, open **Settings**, **MCP servers**, **Add server**.
 Enter `ubx` as the name, choose **STDIO**, and enter this command with the
-root of your own stack:
+directory of your own stack. For a new stack, make an empty one first:
 
 ```text
 ubx mcp --serve /home/you/stacks/payments
@@ -31,7 +31,7 @@ command = "ubx"
 args = ["mcp", "--serve", "/home/you/stacks/payments"]
 ```
 
-Without `--serve`, ubx exits unless it is started in the root of a stack.
+Without `--serve`, ubx exits unless it is started where a stack is.
 
 ## Verify
 

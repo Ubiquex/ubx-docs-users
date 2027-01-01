@@ -1,17 +1,24 @@
 ---
 title: "Your first approved change"
 group: "MCP"
-description: "From nothing to a change that Claude Code proposed and you approved, without a cloud account."
+description: "From an empty directory to a queue on AWS that Claude Code proposed and you approved."
 order: 1
 ---
 
 On this page you let an assistant propose a change, read it on a page of
-your own, and approve it. Nothing real is touched. ubx comes with a small
-practice provider that keeps its "cloud" in a folder.
+your own, and approve it. It starts from an empty directory and ends with a
+queue in your own AWS account. An empty queue costs nothing.
 
 You need [ubx](/install), [Claude Code](https://claude.com/claude-code),
-Git, and Go 1.26 or later to build the practice provider. It takes about
-ten minutes. Another client works the same way. Only the
+and an AWS account that the `aws` command is logged in to. Check that it is
+the right one:
+
+```bash
+aws sts get-caller-identity
+```
+
+You have another cloud? [ubx has eight providers](/providers), and the
+steps are the same. Another assistant works the same way too. Only the
 [setup](#other-clients) differs.
 
 ## Some words first
@@ -20,44 +27,25 @@ A **stack** is a set of resources that belong together, such as everything
 the payments service needs. It has a directory of its own.
 
 The **ledger** is the record of every change to that stack, and of who
-approved it. It is a directory of files next to your config.
+approved it. It is a directory of files.
 
-A **provider** is the program that talks to a cloud. `ubx` uses the same
-providers as Terraform.
+A **provider** is the program that talks to a cloud.
 
 **MCP** is how an assistant gets tools. `ubx mcp` is a program that your
 assistant starts by itself, and that gives it ubx's eight tools.
 
-## Set up a practice stack
-
-Build the practice provider and make an empty stack:
-
-```bash
-git clone https://github.com/Ubiquex/ubiquex.git
-cd ubiquex
-mkdir -p ~/ubx-practice/payments
-go build -o ~/ubx-practice/fakeprovider ./provider/internal/fakeprovider
-
-cd ~/ubx-practice/payments
-ubx init --provider ~/ubx-practice/fakeprovider
-```
-
-`ubx init` names the stack after its directory, so this one is called
-`payments`. The provider has one kind of resource, a `fake_widget`, with a
-name, some tags and a password.
-
 ## Give Claude Code the tools
 
-Stay in `~/ubx-practice/payments` and run:
+Make an empty directory for the stack, and tell Claude Code to start ubx on
+it:
 
 ```bash
-claude mcp add ubx -e FAKEPROVIDER_MODE=ok-v6 \
-  -e FAKEPROVIDER_STATE_DIR=$HOME/ubx-practice/cloud \
-  -- ubx mcp --serve ~/ubx-practice/payments
+mkdir -p ~/stacks/payments
+cd ~/stacks/payments
+claude mcp add ubx -- ubx mcp --serve ~/stacks/payments
 ```
 
-The two variables are for the practice provider only. They tell it to work
-normally, and where to keep its widgets. Now check it:
+Now check it:
 
 ```bash
 claude mcp list
@@ -67,31 +55,39 @@ You should see `ubx` with `Connected` behind it. You never start
 `ubx mcp` yourself. Claude Code starts it with each session and stops it
 at the end.
 
-## Ask for a change
+There is nothing to configure. What the stack is, you say in the next step.
+
+## Ask for a queue
 
 Start `claude` in the same directory, and ask:
 
 ```text
-Use ubx to create a widget called orders, tagged env=staging.
+This is a new stack, payments. We work on AWS in Frankfurt.
+Use ubx to create a queue called acme-orders.
 ```
 
 Claude Code asks before it uses a tool for the first time. You can allow
 all of ubx's tools. None of them can approve a change.
 
-Claude looks at the stack and makes a plan. Then Claude Code asks whether
-it may open a page for you:
+You get **two pages to approve**: one for what the stack is, and one for
+the queue.
+
+## Approve what the stack is
+
+Claude proposes the settings of the stack. Then Claude Code asks whether it
+may open a page for you:
 
 ```text
 MCP server “ubx” wants to open a URL
 Stack payments has a change for you to approve or decline.
-The agent says: Create a widget named orders, tagged env=staging.
+The agent says: …
 Opening the page approves nothing.
-http://127.0.0.1:41683/approve/payments/af86d77f1121b381ff6b664e009080620098d5a57f3dd1ed009810dfc741919c
+http://127.0.0.1:39275/approve/payments/ce6e286529f21aa79219ae044bd07aad49d4e14451a3dc566ae2fc774ec21c10
 ❯ Accept    Decline
 ```
 
 Choose **Accept**. That only opens the page in your browser. Nothing is
-approved by it, and nothing has been created yet.
+approved by it.
 
 <Note>
   Claude Code can do this from version 2.1.287 on. If you see no such
@@ -100,20 +96,48 @@ approved by it, and nothing has been created yet.
   the rest of what Claude said.
 </Note>
 
-## Read it and approve it
+The page says which provider the stack gets, where that sends requests,
+which variables it can read, and its settings:
 
-The page shows the change itself:
+```text
+This changes no infrastructure. It records the first settings of stack payments. The stack
+  can't get another name after this.
+
+== SETTINGS ==
+
+providers.aws.config.region = "eu-central-1"
+providers.aws.kind = "ubx"
+providers.aws.name = "aws"
+providers.aws.source = "ubiquex/aws"
+providers.aws.version = "5.0.0"
+```
+
+Look at the name and the region, and press **Approve this change**.
+
+## Approve the queue
+
+Claude goes on by itself, plans the queue and asks to open the second page.
+This one shows the change:
 
 ```text
 This change creates 1, modifies 0 and destroys 0 resource(s).
 
+== WHERE THIS HAPPENS (1) ==
+
+These are the providers that it goes through, with what the stack's settings are for each.
+  ubx does not apply it with other ones.
+A resource can say something else for itself, such as another region. That is one of its
+  attributes below.
+
+ubiquex/aws 5.0.0, region eu-central-1
+
 == CREATE (1) ==
 
-+ create payments.fake_widget.orders
-    config.name = "orders"
-    config.tags.env = "staging"
-    provider.source = ""
-    provider.version = ""
++ create payments.aws_sqs_queue.acme-orders
+    config.queue_name = "acme-orders"
+    provider.schema = "ubiquex/aws"
+    provider.source = "aws"
+    provider.version = "5.0.0"
 ```
 
 Below it is what Claude wrote about the change, under a heading that says
@@ -125,12 +149,11 @@ Press **Approve this change**. If you don't want the change, press
 ## See it applied
 
 Go back to Claude Code. You don't have to say anything. It was waiting for
-your answer, the question about the page is gone, and Claude reports
-something like this:
+your answer, and a few seconds later Claude reports something like this:
 
 ```text
-The orders widget now exists in the payments stack, tagged env=staging.
-You approved the plan on the approval page, and the apply succeeded.
+The acme-orders queue now exists in Frankfurt, created through the new payments stack
+after you approved it.
 ```
 
 Claude doesn't wait forever. If you take longer than about a minute, it
@@ -143,15 +166,15 @@ plan is neither approved nor declined, and Claude gives you the link.
 ## Ask who approved it
 
 ```text
-Who approved the orders widget?
+Who approved the queue?
 ```
 
 Claude reads the ledger. In our run the answer started like this:
 
 ```text
-The ledger doesn't say who. It records the approver only as
-loopback:presence, meaning someone using the approval page on the machine
-running ubx.
+The ledger can't say who by name. It records the approver only as loopback:presence,
+meaning someone who could open the approval page on the machine running ubx, or through
+a tunnel to it.
 ```
 
 That is as much as ubx knows. The page can't tell who sits at your
@@ -163,34 +186,44 @@ and check that nobody altered it:
 ubx verify
 ```
 
-## Use your own provider
+## Change something behind its back
 
-Make a new directory, and name a real provider instead of the practice
-one:
+Open the queue in the AWS console, and set its visibility timeout to 60
+seconds. Then ask:
 
-```bash
-mkdir -p ~/stacks/payments
-cd ~/stacks/payments
-ubx init --dynamic-source ubiquex/aws --provider-version 4.0.0
-claude mcp add ubx -- ubx mcp --serve ~/stacks/payments
+```text
+Has anybody changed the queue outside ubx?
 ```
 
-ubx uses the cloud credentials of the shell you start `claude` in, the
-same way the provider would for Terraform. The assistant never gets them.
+Claude compares AWS with the ledger and finds it:
+
+```text
+Yes, there's one change. The visibility timeout on acme-orders is now 60 seconds, but ubx
+created it with 30.
+```
+
+It offers to undo that or to keep it. Either way you get a page to approve.
+[More about drift](/concepts/drift).
+
+When you are done, ask Claude to remove the queue. The page then has a box
+to tick, because something is destroyed.
+
+## Before you go on
 
 <Warning>
-  From here on, changes are real.
-
   **Don't close the assistant while something is being created.** Most
   assistants stop `ubx mcp` a few seconds after they close. If that
   happens in the middle of a create, nobody knows whether the cloud
   finished it, and you have to go and look.
   [What to do then](/concepts/executor#a-create-with-an-unknown-result).
-
-  **Use the same version of ubx everywhere.** A ledger that ubx v0.1.0 has
-  written to must not be used with a ubx from before that release.
-  [Why](/install/index#before-you-start).
 </Warning>
+
+ubx uses the AWS login of the shell that you start `claude` in.
+[Where it looks](/providers/aws#login). The assistant never gets it.
+
+Put the directory into Git, so that the ledger has a history and your team
+can read it. ubx wrote a `.gitignore` that leaves out what belongs to your
+machine only.
 
 ## Other clients
 
@@ -205,5 +238,6 @@ If ubx should run on another machine than your assistant, see
 
 ## See also
 
+- [Settings of a stack](/concepts/stack-settings), and how to change them
 - [MCP Server](/concepts/mcp-server), what the assistant can and can't do
 - [`ubx mcp`](/cli-reference/mcp), every tool, with sample answers

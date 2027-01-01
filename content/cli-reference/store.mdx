@@ -1,98 +1,59 @@
 ---
 title: "ubx store"
-description: "Maintain a remote LedgerStore. Its one subcommand, gc, removes orphaned proposal objects left behind by an interrupted append."
+description: "Clean up a ledger in a remote store."
 ---
 
-`ubx store` groups maintenance for a remote LedgerStore. It has one
-subcommand today, `gc`, documented below.
+`ubx store` has one subcommand, `gc`. It is for a ledger in a
+[remote store](/concepts/remote-stores).
 
-A crash between writing a proposal object and advancing the ledger's
-CAS head leaves that object permanently unreferenced by any head/chain
-edge, unless a later retry of the exact same proposal completes the
-interrupted append. This is real, harmless (an unreferenced object
-costs storage, nothing else), and accumulating. `ubx store gc` finds
-and, with `--yes`, removes exactly those objects, never anything a
-chain still references, even transitively.
-
-Only meaningful for a remote ledger store (`s3://`/`gs://`/`azblob://`),
-a git-local ledger's own equivalent concern is git's own object
-database, already served by `git gc`/`git prune`.
+If ubx is stopped at the wrong moment, an object can be left in the bucket
+that belongs to no ledger entry. It does no harm and takes a little space.
+`ubx store gc` finds such objects, and removes them if you say so. It never
+removes anything that the ledger uses.
 
 ## Usage
 
 ```bash
-ubx store gc --stack <stack> [--yes]
+ubx store gc --ledger <address> [--yes]
 ```
 
 ## Examples
 
-Dry run, the default, lists what would be deleted and deletes nothing:
+Without `--yes` it only lists them:
 
 ```bash
-ubx store gc --stack payments
+ubx store gc --ledger s3://acme-ledger/prod/payments/
 ```
 
-```bash
-1 orphaned proposal(s) in s3://acme-infra-ledger/payments:
+```text
+1 orphaned proposal(s) in s3://acme-ledger/prod/payments/:
   f545d52c50e2fa6a8bf95526b737d79e88c48582c9afc7e852c188741c61dc86
 
 dry run -- nothing deleted. Re-run with --yes to delete 1 orphan(s).
 ```
 
-`--yes` re-verifies the orphan set fresh, immediately before deleting
-anything, never trusting the listing above alone, then deletes:
+With `--yes` it looks once more, and removes what is still on the list:
 
 ```bash
-ubx store gc --stack payments --yes
-```
-
-```bash
-1 orphaned proposal(s) in s3://acme-infra-ledger/payments:
-  f545d52c50e2fa6a8bf95526b737d79e88c48582c9afc7e852c188741c61dc86
-  f545d52c50e2fa6a8bf95526b737d79e88c48582c9afc7e852c188741c61dc86: deleted
-
-1 deleted, 0 skipped (re-chained since the listing above)
-```
-
-A clean store says so plainly:
-
-```bash
-ubx store gc --stack payments
-```
-
-```bash
-no orphaned proposals in s3://acme-infra-ledger/payments
+ubx store gc --ledger s3://acme-ledger/prod/payments/ --yes
 ```
 
 ## Flags
 
-<ResponseField name="--stack" type="string">
-  Which stack's remote ledger store to garbage-collect. Required, a remote store's own per-stack chain means opening one at all requires knowing which stack first.
+<ResponseField name="--ledger" type="string">
+  The address of the ledger. Without it, what `UBX_LEDGER` says.
 </ResponseField>
 
 <ResponseField name="--yes">
-  Actually delete the orphaned proposals found. Default is a dry run, lists only, deletes nothing.
+  Remove what was found.
 </ResponseField>
 
 ## Notes
 
-Safety is verified twice, not asserted once. The orphan set is computed
-once for the dry-run listing (what you actually see), then recomputed
-fresh immediately before deleting anything, and only ids present in
-both the displayed list and that fresh recomputation are ever deleted,
-never a newly-orphaned id you were never shown, and never a
-formerly-orphaned id a concurrent interrupted-append resume has since
-legitimately re-chained. A `skipped, no longer orphaned (re-chained
-since the listing above)` line reports exactly that case when it
-happens.
-
-Pointed at a git-local ledger (`.ubx/config`'s `[ledger] store` unset
-or `git`), `ubx store gc` refuses immediately and names `git gc`/`git
-prune` as the real equivalent, rather than pretending to operate on a
-store that has no orphan problem of this shape.
+For a ledger in a directory this command refuses. There is nothing like it
+to clean up.
 
 ## See also
 
-- [Remote Stores](/concepts/remote-stores)
-- [The Config Cascade](/concepts/config-cascade)
+- [Remote Ledger Stores](/concepts/remote-stores)
 - [The Ledger](/concepts/ledger)

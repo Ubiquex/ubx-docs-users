@@ -10,54 +10,61 @@ by hand and hoping they still fit?
 
 ## How it works
 
-Every resource has exactly one address:
-`<stack>.<type>.<name>`, for example
-`payments.aws_sqs_queue.pipeline-events`. This one string is how the
-tools, a destroy, and every reference find the same resource.
+Every resource has exactly one address, `<stack>.<type>.<name>`, such as
+`payments.aws_sqs_queue.orders`. The tools, a destroy and every reference
+use it.
 
-Environments aren't a separate concept ubx tracks anywhere. They're just
-directories, each with its own completely independent ledger:
+ubx has no command for environments. Each one is a stack of its own, in a
+directory of its own, with its own ledger and its own
+[settings](/concepts/stack-settings):
 
-```bash
-prod/payments/
+```text
 dev/payments/
+prod/payments/
 ```
 
-`payments` in `prod/` and `payments` in `dev/` share nothing at all
-unless you explicitly connect them. This keeps the whole trust model,
-hashing, chaining, verification, working identically in every
-environment, with zero special-casing anywhere.
-
-## Why copying values between environments doesn't work
-
-If promoting a change just meant copying the exact resolved values from
-staging into prod, you'd be replaying old, possibly stale settings
-rather than a decision that's actually re-checked against prod's own
-current, real state. A staging queue's small settings might not be right
-for prod at all, and a straight copy would never notice.
-
-## What this actually looks like
-
-`ubx promote` re-resolves the *same original intent* against the target
-environment's own real state, and records a genuine link back to the
-proposal that proved it out in staging:
+They share nothing. Dev can be in another AWS account or another region,
+because that is a setting:
 
 ```bash
-cd prod/payments
-ubx promote a1b2c3d4... --to .
+cd dev/payments
+ubx init --name payments --provider ubiquex/aws \
+  --set region=eu-west-1 --set account_id=222222222222
 ```
+
+With `account_id`, ubx refuses to work with a login for the wrong account.
+So a login for dev can't change prod by mistake.
+
+## Promote a change
+
+A change that worked in dev should get to prod. Copying the values would be
+wrong, because prod may be in another state.
+[`ubx promote`](/cli-reference/promote) runs the same program again, with
+the settings and the ledger of prod:
 
 ```bash
-Plan  payments (prod) · promoted from staging/a1b2c3d4...
-  + aws_sqs_queue.pipeline-events create
-next: ubx ship <new-hash>
+cd dev/payments
+ubx promote 5f589f5d790c09fdfd31ba47983046a8a362898d0a7cb235e892bee12de9880b --to ../../prod/payments
 ```
 
-The new proposal names the staging proposal it came from. Ask your
-assistant about the resource in prod, and its `why` tool says so.
+```text
+promoted 5f589f5d790c… -> payments (../../prod/payments)
+Plan  payments
 
-## Why it matters
+A queue for orders
 
-Promotion is a decision, re-checked against reality, not a blind copy.
-And because environments are just directories, prod's own ledger has
-every guarantee dev's does, no extra work required to make that true.
+  + aws_sqs_queue.orders create
+  …
+next: ubx ship ebb49d63ede7
+```
+
+Somebody approves that plan in prod like any other. It names the change in
+dev that it comes from, and the ledger of prod keeps that.
+
+This works for changes that came from a program. With an assistant, ask it
+for the same change in the other stack.
+
+## See also
+
+- [Two environments, step by step](/tutorial/promotion/two-environments)
+- [Settings of a Stack](/concepts/stack-settings)

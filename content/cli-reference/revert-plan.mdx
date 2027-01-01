@@ -6,12 +6,7 @@ description: "List what a revert would put back, without changing anything."
 A `drift_revert` is a proposal that puts back what the ledger recorded,
 after somebody changed a resource outside ubx. `ubx revert-plan` lists
 what that means: every attribute, with the value it has and the value it
-should get.
-
-It changes nothing. To have ubx make the change, run
-[`ubx ship`](/cli-reference/ship) on the proposal, or have your assistant
-undo the [drift](/concepts/drift). Use `ubx revert-plan` if you would
-rather do it yourself.
+should get. It changes nothing.
 
 ## Usage
 
@@ -19,36 +14,34 @@ rather do it yourself.
 ubx revert-plan <proposal-id> [flags]
 ```
 
-The proposal has to be in the ledger already.
+The proposal has to be in the ledger already, for example with
+[`ubx accept`](/cli-reference/accept).
 
-## Examples
+## Example
 
 ```bash
-ubx revert-plan 24a8c01d5a3b
+ubx revert-plan afba42610bcc
 ```
 
 ```text
 --- plan ---
-payments.fake_widget.orders: tags.env: "dev" -> "staging"
+payments.aws_sqs_queue.orders: visibility_timeout: 60 -> 30
 
-make the correction above in cloud via your own tooling; ubx never makes it for you
+nothing was changed. To make the correction above: ubx ship afba42610bcc
 ```
-
-The last line is about this command. `ubx ship` does make the change.
 
 ## Flags
 
-<ResponseField name="--ledger-dir" type="string" default=".">
-  Root directory containing `ledger/` and `.ubx/` (default `.`).
-</ResponseField>
-
-<ResponseField name="--stack" type="string">
-  Which stack's ledger to open. Required only for a remote ledger store.
+<ResponseField name="--ledger" type="string">
+  The stack's ledger: a directory, or the address of a remote store. Without it, what `UBX_LEDGER` says, or else the working directory.
 </ResponseField>
 
 ## Notes
 
-It exits `0` when it printed the list, and `2` on an error.
+A sensitive value is shown as `(redacted)`. ubx can't put that one back,
+because the ledger has only a fingerprint of it. Set it yourself.
+
+It exits with `0` when it printed the list, and with `2` on an error.
 
 ## See also
 

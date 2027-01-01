@@ -17,7 +17,8 @@ An assistant may write the same request down differently the next time.
 That doesn't matter here, because you approve the exact change it wrote
 and nothing else.
 
-Start with [Your first approved change](/integrations/mcp).
+Start with [Your first approved change](/integrations/mcp). An empty
+directory is enough.
 
 ## Write code
 
@@ -32,6 +33,10 @@ This is good for a stack that you keep in version control and use in
 several environments. [`ubx promote`](/cli-reference/promote) works with
 programs only.
 
+Begin the stack first, with [`ubx init`](/cli-reference/init) or with an
+assistant. The program says which resources there are. The region and the
+providers are in the [settings](/concepts/stack-settings).
+
 `ubx plan` without an argument finds the program by itself if there is
 only one. See the [`ubx plan` reference](/cli-reference/plan) for the
 rule, and [The SDK](/concepts/sdk-depth) for the code.
@@ -42,13 +47,6 @@ The ledger doesn't mind who proposed what. Your program does, though. It
 says what it says until you edit it. If an assistant changes something
 that your program also sets, the next `ubx plan` proposes to change it
 back. For a stack that lives in code, change the code.
-
-## Gone
-
-Earlier versions could also draft a stack from Markdown, from `ubx chat`
-and from a D2 diagram. These are gone, and so is `ubx render`, which drew
-one. [Reading the Ledger](/concepts/audit-surface) is about how to see what
-exists and how it got there.
 
 ## See also
 

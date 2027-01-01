@@ -1,61 +1,41 @@
 ---
 title: "Multi-Provider Stacks"
-description: "One proposal can span more than one provider binary."
+description: "One stack can have several providers, and one change can use them all."
 ---
 
-Real infrastructure often spans more than one system, an AWS-hosted
-database alongside a Helm release running on the Kubernetes cluster that
-talks to it. If a tool could only handle one provider per change, that
-one real, connected piece of infrastructure would have to be split into
-separate, disconnected proposals, losing the fact that they're actually
-related.
+A service often needs more than one system: a queue in AWS, a repository on
+GitHub, a deployment in a cluster. One stack can have all of them, and one
+change can touch them together. It gets one approval.
 
-## How it works
+## Begin with several
 
-A single stack, and a single proposal, can name resources owned by
-entirely different provider binaries, declared together in config:
-
-```
-# .ubx/config.hcl
-thirdparty_providers = {
-  "hashicorp/aws" = "6.54.0"
-  "hashicorp/helm" = "2.13.0"
-}
+```bash
+ubx init --name payments \
+  --provider ubiquex/aws --provider ubiquex/github \
+  --set aws.region=eu-central-1 --set owner=acme
 ```
 
-Given a resource type, ubx works out which declared provider actually
-owns it. That's computed, the same way dependency order between
-resources is computed, never something you have to wire together by
-hand.
+With an assistant, just say it: "This stack is on AWS in Frankfurt and has
+repositories in the GitHub organization acme." You can also
+[add one later](/concepts/stack-settings#change-the-settings).
 
-## Why one provider per proposal doesn't work
+## Which provider a resource gets
 
-Splitting a genuinely connected change into separate proposals, one for
-the AWS half, one for the Helm half, loses the fact that they belong to
-the same real decision. You'd lose one review, one approval, one
-blast-radius number covering the whole real change, and you'd have no
-way to guarantee they ship in the right order relative to each other.
+You don't say it. The type says it: `aws_sqs_queue` is from AWS, and
+`github_repository` from GitHub. That is why two providers that have the
+same type can't be in one stack, such as `ubiquex/aws` and `hashicorp/aws`.
 
-## What this actually looks like
+Resources of one provider can [use values](/cli-reference/plan#use-a-value-of-another-resource)
+of another's. ubx applies them in the order that this needs.
 
-The plan records which provider handles each resource, and its version.
-Whoever approves it sees both on the
-[approval page](/cli-reference/mcp#approve-or-decline):
+## What you can't do
 
-```text
-provider.source = "hashicorp/aws"
-provider.version = "6.54.0"
-```
+A stack has each provider once. For two AWS accounts, make two stacks. For
+two regions, one stack is enough, because a resource can
+[name its own](/providers/aws#another-region-for-one-resource).
 
-The output of `ubx plan` doesn't show them. They are in the plan's file
-under `.ubx/plans/`.
+## See also
 
-At ship time, the executor maintains a real client per provider
-involved, dispatching each resource correctly, in the right dependency
-order, regardless of how many different providers the proposal touches.
-
-## Why it matters
-
-Infrastructure that's actually one connected decision gets reviewed and
-approved as one connected decision, even when it spans more than one real
-provider.
+- [ubx's own providers](/providers)
+- [Use one of Terraform's providers](/providers/terraform)
+- [Settings of a Stack](/concepts/stack-settings)

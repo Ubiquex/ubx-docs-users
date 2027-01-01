@@ -18,15 +18,15 @@ exact command that resolves it, not just report failure:
 ubx scan
 ```
 
-```bash
-scan requires --stack (or --all --tfstate <path> for bulk onboarding,
-or --discover for cloud-side discovery) -- pass --stack or set
-stack="..." in .ubx/config.hcl
+```text
+scan: there is no ledger in this directory. If the stack has one somewhere else, name it with
+  --ledger <directory or address>, or in the variable UBX_LEDGER. … Without an agent, run
+  `ubx init --name <stack> --provider <source>` in the stack's directory, for example with
+  ubiquex/aws
 ```
 
-That single message tells you exactly what's missing, and gives you two
-different real next steps depending on what you're actually trying to
-do.
+The message says what is missing. What to do next depends on whether you
+have a stack already, so it says both.
 
 ## Why a bare failure code doesn't work
 

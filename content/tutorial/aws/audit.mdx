@@ -1,106 +1,80 @@
 ---
 title: "Auditing your own history"
-description: "Metrics, which change set a value, what you can refer to, and a check of the whole chain."
+description: "Count what happened, ask who set a value, and check the whole ledger."
 ---
 
-By now your ledger has real history, from every earlier tutorial. This
-one reads it back in four ways. Two of them need an assistant with
-[the ubx tools](/integrations/mcp).
+This uses the stack `payments` from
+[the first page](/tutorial/aws/first-resource), after a few changes and
+some [drift](/tutorial/drift). Your numbers will be others.
 
-## Real, computed metrics
+## Count
 
 ```bash
 ubx stats
 ```
 
 ```text
-ubx stats: 20 proposal(s) total
+ubx stats: 5 proposal(s) total
 
 By kind:
-  adoption: 16
   change: 3
-  drift_adopt: 1
+  drift_revert: 1
+  settings: 1
 
 Acceptance method:
-  local: 19 (95%)
-  pr_merge (removed method): 1 (5%)
+  local: 5 (100%)
 
-Drift resolution: 0% (0 of 1 surfaced drift(s) resolved -- 0 adopted/superseded, 0 reverted, 1 still open)
-  (measures drift THIS LEDGER has a record of -- a drift never scanned,
-  or scanned and never accepted, leaves no trace for an offline fold to find)
+Drift resolution: 100% (1 of 1 surfaced drift(s) resolved -- 0 adopted/superseded, 1 reverted, 0 still open)
+  …
 
-Attribution coverage: 100% (1 of 1 drift_adopt proposal(s) carry a real actor)
-
-Mean time-to-decision: 4m12s (1 sample(s))
-
-Drift by stack:
-  payments: 1
+Mean time-to-decision: 9s (1 sample(s))
 ```
 
-Every number comes from your own ledger. The one drift counts as open,
-although you kept the change. It stays open until the resource drifts
-again, or somebody undoes the change.
+[`ubx stats`](/cli-reference/stats) explains the lines.
 
-## Per-attribute provenance
+## Who set a value
+
+If your assistant has [the ubx tools](/integrations/mcp), ask it:
 
 ```text
-Which change set the retention of the pipeline-events queue?
+Which change set the timeout of the orders queue?
 ```
 
-The assistant asks its `why` tool about the queue. The answer has every
-attribute, and the record that set it. This is one that somebody changed
-in the console, and you kept:
-
-```json
-{
-  "path": "message_retention_seconds",
-  "value": 345600,
-  "set_by": 0,
-  "changed_outside_ubx": "ubx did not set this. It was changed outside ubx, and keeping it was approved"
-}
-```
-
-`set_by` counts the records in the same answer, newest first. There you
-find who approved it, and when. Without an assistant, this is in
+Its `why` tool has every attribute, and the entry that set it. Without an
+assistant, this is in
 [the files of the ledger](/concepts/audit-surface#without-an-assistant).
 
 ## What you can refer to
 
 ```text
-What can another stack use from the payments queue?
+What can another stack use from the orders queue?
 ```
 
 The `stacks` tool lists the resources, and `schema` the attributes of a
 type. To use one in another stack, write a `$cross` in place of the value:
 
 ```json
-{ "$cross": { "ledger_dir": "/srv/ubx/payments", "to": "payments.aws_sqs_queue.pipeline-events.arn" } }
+{ "$cross": { "ledger_dir": "/home/you/stacks/payments", "to": "payments.aws_sqs_queue.orders.arn" } }
 ```
 
-Without an assistant, look the attributes up in the
-[provider reference](https://providers.ubiquex.io).
+If another stack does that, name it in the
+[settings](/concepts/orphan-protection) of this one, so that nobody
+destroys the queue by mistake.
 
-## Independent full-chain verification
+## Check the ledger
 
 ```bash
 ubx verify
 ```
 
-```bash
-verify: 20 proposal(s) checked
+```text
+verify: 5 proposal(s) checked
 chain: intact
-acceptance: 1 re-derived, 19 convenience-tier (local), 0 inconclusive
+acceptance: 0 re-derived, 5 convenience-tier (local), 0 inconclusive
 ```
-
-Every hash recomputed from scratch, every link re-checked.
-
-## What you just did
-
-You asked four questions about your infrastructure, and all the answers
-came from the ledger.
 
 ## Next
 
 <Card title="The executor and real destroys" icon="skull" href="/tutorial/aws/executor">
-  Watch the real state machine handle a failure, then destroy something.
+  See how a change was applied, and then remove the queues.
 </Card>

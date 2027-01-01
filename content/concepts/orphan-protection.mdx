@@ -13,84 +13,62 @@ anything. ubx always
 [refuses a destroy](/concepts/destroys#when-ubx-refuses) if something in
 the same stack still needs the resource.
 
-## How it works
+## Name the stacks that depend on yours
 
-Before a destroy resolves, ubx checks whether any *other* stack you name
-still holds a pinned reference to the address being destroyed. Name a
-neighbor stack's own ledger directory, and the resolver walks that
-neighbor's real, current references, refusing the destroy outright if
-one still points at your target.
+ubx can't know which other stacks there are. You name them in the
+[settings](/concepts/stack-settings) of your stack, as its known
+dependents. Ask your assistant: "The stack payments in
+/home/you/stacks/payments depends on this one." You approve that once.
 
-Name them once, in `.ubx/config`, next to everything else that is true
-of your stack rather than of one command:
+Each is the whole address of a ledger: a directory from the root on, or a
+[remote store](/concepts/remote-stores).
 
-```hcl
-known_dependents = ["../payments", "../security"]
-```
-
-The `plan` tool of [`ubx mcp`](/cli-reference/mcp#destroy-something) reads
-it, for a change and for a restore. So do `ubx plan`, `ubx resolve` and
-`ubx promote`. `promote` reads the *target's* config, since a destroy
-resolved there orphans whoever depends on the target.
-
-On the command line, `--known-dependent` **adds to** that list rather than
-replacing it, for a neighbor that matters to one destroy only. Here
-`remove-network.json` is an
-[intent file](/cli-reference/plan#destroy-a-resource) that names
-`network.aws_vpc.main` in `destroys`:
-
-```bash
-ubx plan remove-network.json --known-dependent ../payments
-```
+From then on, ubx looks into those ledgers before it plans a destroy. If
+one of them uses a value of the resource, the plan is refused:
 
 ```text
 plan: resolve: destroy target is still referenced by a resource this proposal does not also
-  destroy or update: network.aws_vpc.main is pinned by a cross-stack reference in ../payments
+  destroy or update: network.aws_ec2_vpc.main is pinned by a cross-stack reference in
+  /home/you/stacks/payments
 ```
 
-## Why checking only your own stack doesn't work
+This goes for the `plan` tool of an assistant, for a change and for a
+restore, and for `ubx plan`, `ubx resolve` and `ubx promote`. `promote` goes
+by the settings of the target.
 
-A destroy that only ever validates against its own stack's own history
-has no way to know a neighbor depends on it at all, cross-stack
-references are precisely the kind of connection that crosses outside
-what any one ledger can see on its own. Refusing to even try checking
-would leave exactly the failure mode this exists to prevent: a resource
-destroyed out from under a reference nobody thought to look for.
+For one destroy only, name a ledger on the command line. It is added to
+those in the settings:
 
-## What this actually looks like
-
-This is best-effort and explicit, not automatic. Naming no neighbors
-doesn't mean "no dependents exist," it means none were checked, and ubx
-tells you so at both moments you're deciding, in the plan receipt and
-again at the ship confirmation just above the prompt:
-
+```bash
+ubx plan remove-network.json --known-dependent /home/you/stacks/payments
 ```
+
+If one of the ledgers can't be read, nothing is destroyed.
+
+## If you name none
+
+ubx doesn't refuse then, because it doesn't know of any. It says so in the
+plan, and once more before you confirm:
+
+```text
 blast radius: +0 ~0 -1
-warning: no dependent stacks were checked, so another stack may still
-reference network.aws_vpc.main -- set known_dependents in .ubx/config,
-or pass --known-dependent <ledger_dir>, to check before destroying
+warning: no dependent stacks were checked, so another stack may still reference
+  payments.aws_sqs_queue.orders -- name the stacks that depend on this one in the
+  known_dependents of its settings, or pass --known-dependent <ledger_dir>, to check before
+  destroying
 ```
 
-When the check does run, it says what it walked:
+The proposal keeps which ledgers were looked at. Somebody who reads it
+later can see whether there was a check.
 
-```
-cross-stack check: no stack in ../payments, ../security references
-network.aws_vpc.main
-```
+## What counts as a reference
 
-Both are recorded in the resolved proposal too, as
-`status: "not_performed"` or `status: "checked_clear"` with the
-directories listed, so a reviewer reading the proposal months later sees
-exactly how much protection that destroy actually had.
+A `$cross`, which is how one stack
+[uses a value of another](/cli-reference/mcp#propose-a-change). If somebody
+typed the ID of your network into their stack by hand, that is only text,
+and ubx doesn't see it.
 
-The positive line matters as much as the warning. Without it, a clean
-check and a version of ubx that performs no check at all would look
-identical from the output.
+## See also
 
-## Why it matters
-
-A destroy that only ever looks at its own history could quietly break
-something real in another team's stack. Naming this check explicitly,
-and recording honestly whether it ran, means a reviewer always knows
-exactly how much protection a given destroy actually had, never an
-assumed guarantee that wasn't really checked.
+- [Destroys & Tombstones](/concepts/destroys)
+- [Settings of a Stack](/concepts/stack-settings)

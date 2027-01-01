@@ -1,56 +1,45 @@
 ---
 title: "Cloud-Side Discovery"
-description: "Enumerating existing infrastructure directly by tag or type, no state file at all."
+description: "Find resources in AWS by their tags, and take them over."
 ---
 
-Some real infrastructure was never managed by any tool at all, someone
-clicked it into existence in a console years ago, and it has no state
-file anywhere describing it. That infrastructure still needs a way into
-the ledger.
+Somebody made a few queues by hand in the console, years ago. No tool has a
+list of them. If they have a tag, ubx can find them by that and take them
+into a ledger.
 
-## How it works
+This works for AWS, and only in a stack with Terraform's provider for it,
+[`hashicorp/aws`](/providers/terraform). With ubx's own provider,
+[take over one resource at a time](/cli-reference/scan#take-over-a-resource).
 
-Discovery enumerates real resources directly, by tag or by type, against
-the live cloud API itself, with no state file involved anywhere in the
-process:
-
-```bash
-ubx scan --discover --tag team=payments --stack payments --out-dir adopt | tee adopt.log
-```
-
-ubx says how many resources matched, and writes one proposal for each into
-`adopt/`. Nothing is in the ledger yet.
-
-## Why requiring a state file first doesn't work
-
-If bringing existing infrastructure under the ledger always required a
-Terraform state file first, anything that was ever created by hand, in
-a console, with no tool involved at all, would have no path in. That's
-a real, common situation, not an edge case.
-
-## What this actually looks like
-
-Discovering a resource never creates or changes anything on its own.
-It always produces an adoption proposal with an all-zero blast radius,
-recording what already, genuinely exists as the ledger's own starting
-point for that resource:
-
-Each proposal builds on the one before it, so accept them in the order in
-which they were printed:
+## Look first
 
 ```bash
-sed -n 's/^adopted: .* -> //p' adopt.log | while read -r file; do
-  ubx accept "$file" || break
-done
+ubx scan --discover --tag team=payments --suggest-stacks --stack-tag service
 ```
 
-Once adopted, every one of these behaves exactly like any other ledger
-entry going forward: driftable, revertable, fully part of the same real
-history.
+This lists what has the tag, grouped by another tag. It writes nothing.
 
-## Why it matters
+## Take them over
 
-Nothing about how a resource originally came to exist limits whether it
-can join the ledger. A resource created by hand, years ago, with no
-record anywhere, can still be brought under real, permanent tracking
-starting today.
+```bash
+ubx scan --discover --tag team=payments --region eu-west-1 --out adopt.json
+```
+
+ubx asks the tagging API of AWS, reads each resource, and makes one
+proposal for all of them. Nothing is in the ledger yet, and nothing changes
+in the cloud. Look at the file, and then approve it:
+
+```bash
+ubx accept adopt.json
+```
+
+More than 100 resources are refused unless you add `--yes`. Name only some
+types with `--discover-type aws_sqs_queue`.
+
+A type that ubx doesn't know how to look up is
+[left out and named](/concepts/discovery-tiers).
+
+## See also
+
+- [`ubx scan`](/cli-reference/scan)
+- [Bulk Onboarding from Terraform State](/concepts/bulk-onboarding)

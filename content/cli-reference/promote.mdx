@@ -1,118 +1,90 @@
 ---
 title: "ubx promote"
-description: "Re-resolve an accepted proposal's own SDK program against a target environment."
+description: "Run the program of an approved change again, for another environment."
 ---
 
-Promotion never copies a proposal's resolved values into a new
-environment. `ubx promote` re-reads the source proposal's own SDK
-program and resolves it fresh, against the target environment's real
-config, real providers, real live state. What ships to prod is a genuine
-re-derivation, not a stale replay of what staging happened to compute.
+`ubx promote` takes a change that was approved in one environment and plans
+it for another. It doesn't copy values. It runs the same SDK program again,
+with the settings and the ledger of the target.
 
 ## Usage
 
 ```bash
-ubx promote <proposal-id> --to <target-dir> [flags]
+ubx promote <proposal-id> --to <ledger> [flags]
 ```
 
-## Examples
+Run it in the directory of the stack that the change comes from. The target
+has to be a stack already, so [begin it](/cli-reference/init) first.
+
+## Example
 
 ```bash
-ubx promote a1b2c3d4... --to ../prod/payments
+ubx promote 5f589f5d790c09fdfd31ba47983046a8a362898d0a7cb235e892bee12de9880b --to ../../prod/payments
 ```
 
-```bash
-promoted a1b2c3d4... -> payments (../prod/payments)
-Plan  payments · promoted from staging/a1b2c3d4...
-  + aws_sqs_queue.pipeline-events create
+```text
+promoted 5f589f5d790c… -> payments (../../prod/payments)
+Plan  payments
 
-plan: ../prod/payments/.ubx/plans/8224643b....json
-ubx-proposal: 8224643bbbc5...
-next: ubx ship 8224643bbbc5...
+A queue for orders
+
+  + aws_sqs_queue.orders create
+      queue_name: "acme-orders"
+      visibility_timeout: 30
+
+delta: +1 ~0 -0
+
+blast radius: +1 ~0 -0
+
+plan: ../../prod/payments/.ubx/plans/ebb49d63ede7c1cf567867f84d384a9c27c3d0c7ab2c5f40e9e01a82ca9c9799.json
+ubx-proposal: ebb49d63ede7c1cf567867f84d384a9c27c3d0c7ab2c5f40e9e01a82ca9c9799
+next: ubx ship ebb49d63ede7
 ```
+
+Nothing is approved yet. Go to the target's directory and
+[ship](/cli-reference/ship) the plan there.
 
 ## Flags
 
 <ResponseField name="--to" type="string">
-  Target environment's own directory, its own config, ledger, and providers. Required.
+  The ledger of the stack to promote to: a directory, or the address of a remote store. Required.
 </ResponseField>
 
-<ResponseField name="--to-stack" type="string">
-  Target stack name, if different from the source's own (default: same name).
-</ResponseField>
-
-<ResponseField name="--ledger-dir" type="string" default=".">
-  Directory containing the *source* proposal's own ledger (default `.`).
-</ResponseField>
-
-<ResponseField name="--stack" type="string">
-  Which stack to open the source proposal from, only for a remote ledger store.
-</ResponseField>
-
-<ResponseField name="--source / --provider-version / --provider" type="string">
-  Provider selection for the target.
+<ResponseField name="--from" type="string">
+  The ledger that has the proposal. Without it, what `UBX_LEDGER` says, or else the working directory.
 </ResponseField>
 
 <ResponseField name="--out" type="string">
-  Additionally write the full resolved proposal here.
+  Write the whole proposal to this file too. Required if `--to` is a remote store.
 </ResponseField>
 
 <ResponseField name="--known-dependent" type="list(string)">
-  A neighbor stack's ledger to check for orphan references in the target's own graph. Repeatable, and
-  **adds to** the *target's* `.ubx/config` `known_dependents` list rather than replacing it: a destroy
-  resolved in the target orphans whoever depends on the target, so the source environment's neighbors
-  are the wrong list. See [Cross-Stack Orphan Protection](/concepts/orphan-protection).
+  The ledger of another stack that may need something from the target. It is looked at before a destroy is planned, in addition to those in the target's settings. Repeatable.
 </ResponseField>
 
 <ResponseField name="--timeout" type="string" default="3m">
-  One shared budget for re-evaluating the SDK program and provider acquisition (default `3m`).
+  Time limit for everything together.
 </ResponseField>
 
 ## Notes
 
-The source must be an already-*accepted* proposal, not an unaccepted
-plan draft, promotion evidence vouches for something that went through
-the normal accept ceremony.
+Only a change that came from an SDK program can be promoted, and only after
+it was approved.
 
-An SDK-sourced proposal (`.go`/`.ts`/`.py`) is the one real re-derivable
-case: the entry file is re-read from disk, and its `content_hash` is
-checked *first* -- an unchanged file is re-run through the real
-evaluator against the target's own real context (a program can
-legitimately read the target stack's own name and config and resolve
-differently, correctly, per target); a changed file is refused outright,
-naming both hashes, since that's new intent, not a promotion.
+ubx looks for the program where it was when you planned it, seen from the
+working directory. If it was edited since, ubx refuses, because that would
+be another change:
 
-A proposal whose only re-resolvable source is a captured `ubx chat`
-dialogue is refused outright: chat was removed as an authoring medium,
-along with the re-resolution machinery a dialogue-sourced promotion
-depended on. The `why` tool of `ubx mcp` still reads a dialogue captured
-before that change; `ubx promote` no longer re-resolves one.
-
-An SDK ref is read relative to the current working directory, the same
-place the original `ubx resolve`/`ubx plan`
-read it from.
-
-## Refusal cases
-
-<Expandable title="SDK program changed since the source proposal was drafted">
-```bash
-ubx promote 0f7645e8be31… --to ../../prod/payments
+```text
+promote: re-resolve create_platform.go: create_platform.go has changed since the source
+  proposal was drafted (was sha256:0e7f9d92…, now sha256:75b7dae2…) -- promote only re-runs
+  an UNCHANGED program; a changed program is new intent, not a promotion. Draft it fresh
+  instead, e.g. "ubx plan create_platform.go"
 ```
-```bash
-promote: re-resolve create_platform.go: create_platform.go
-has changed since the source proposal was drafted (was
-sha256:b602525a2996..., now sha256:e818e9bee16c...) --
-promote only re-runs an UNCHANGED program; a changed
-program is new intent, not a promotion. Draft it fresh
-instead, e.g. "ubx plan create_platform.go"
-```
-A real, expected refusal, not an edge case to work around --
-editing the program after the source proposal was accepted
-means the source proposal no longer describes what's on
-disk. Draft and accept fresh instead.
-</Expandable>
+
+The new proposal names the one that it came from.
 
 ## See also
 
 - [Addressing, Environments & Promotion](/concepts/environments)
-- [`ubx accept`](/cli-reference/accept)
+- [Promoting a change, step by step](/tutorial/promotion/promote)

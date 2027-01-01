@@ -1,74 +1,68 @@
 ---
 title: "Adopt or revert"
-description: "Walk through both real responses to the same drift."
+description: "Keep a change that somebody made by hand, or undo it."
 ---
 
-You have two real proposals from the previous tutorial. This one ships
-each and shows what actually happens.
+You have two plans from [the page before](/tutorial/drift/finding-drift).
+You can ship only one of them. Once one is in the ledger, ubx refuses the
+other, because it was made for the ledger as it was before.
 
-## Option A: adopt the new reality
-
-```bash
-ubx ship 8224643bbbc5
-```
-
-```text
-Ship  payments · 1m old · +0 create(s) ~0 change(s) -0 terminate(s)
-accepted 8224643bbbc5… (stack payments) via local plan
-8224643bbbc5… (drift_adopt) -- record-only, nothing to execute -- ✓ resolved
-```
-
-Nothing changed on AWS, this was record-only. Confirm the ledger now
-agrees:
+## Keep the change
 
 ```bash
-ubx scan --stack payments
+ubx ship b1584a780d07
+```
+
+This only writes to the ledger. The queue stays as it is, and a scan finds
+no difference any more:
+
+```bash
+ubx scan
 ```
 
 ```text
 no drift: all 1 resource(s) in stack payments match the ledger
 ```
 
-## Option B: revert it instead
+If your stack is a program, it still says 30. Change that too, or your next
+plan changes the queue back. [`ubx render`](/cli-reference/render) can write
+the line for you, if you run it before you keep the change.
 
-If you'd rather restore the original value, you'd ship the other
-proposal instead:
-
-```bash
-ubx ship c53c22fa7e10
-```
+## Or undo it
 
 ```bash
-  ✓ aws_sqs_queue.pipeline-events : shipped
-1 resource(s), 1 shipped, 0 failed, 0 still unknown -- outcome: shipped
+ubx ship afba42610bcc
 ```
 
-This one calls AWS, and sets the retention back to `1209600`.
+```text
+Ship  payments · 9s old · +0 create(s) ~1 change(s) -0 terminate(s)
 
-You can only ship one of the two. Once one is in the ledger, ubx refuses
-the other, because it was made for the ledger as it was before.
+Ship this to payments? Only 'yes' accepted: yes
+accepted afba42610bcc… (stack payments) via local plan
+  ✓ payments.aws_sqs_queue.orders: shipped                                            0:05
 
-## See who actually made the change
+1 resource(s), 1 shipped, 0 failed, 0 still unknown -- outcome: shipped · total 0:05
+```
 
-If your account has CloudTrail, and ubx may read it, the scan shows who
-made the change, the name of the event, and when it happened. If you keep
-the change, that becomes part of the ledger. Ask your assistant about the
-queue, or [read it in the file](/concepts/audit-surface#without-an-assistant):
+This changes the queue. The timeout is 30 again.
+
+## Who made the change
+
+If your account has CloudTrail, and ubx may read it, the scan shows who it
+was, the name of the event, and the time. If you keep the change, the
+ledger has that too:
 
 ```bash
-jq .intent.sources ledger/proposals/8224643bbbc5*.prop.json
+jq .intent.sources ledger/proposals/b1584a780d07*.prop.json
 ```
 
-CloudTrail needs a few minutes until an event shows up. If you ship the
-adoption too early, the ledger records that nobody is known, and it stays
+CloudTrail needs a few minutes until it has an event. If you keep the
+change too early, the ledger records that nobody is known, and it stays
 that way. `ubx ship` warns you about this. Scan again a few minutes later
 instead.
 
-## What you just did
-
-You saw both real, honest responses to drift, side by side, and picked
-one deliberately. Neither one was ever guessed on your behalf.
-
 ## Next
 
-You've completed the Drift & Adoption track.
+<Card title="Environments & Promotion" icon="layer-group" href="/tutorial/promotion">
+  Try a change in dev, and then take it to prod.
+</Card>

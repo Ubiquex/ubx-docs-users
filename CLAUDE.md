@@ -3,8 +3,8 @@
 ## What this is
 
 The user-facing documentation for `ubx` (UBI-247), a Next.js static
-export at [docs.ubiquex.io](https://docs.ubiquex.io). Five sections
-(the Server section went with `ubx server`, UBI-300), 91 pages, all
+export at [docs.ubiquex.io](https://docs.ubiquex.io). Six sections
+(the Server section went with `ubx server`, UBI-300), 99 pages, all
 hand-written MDX living in this repo. That is the
 difference from
 [`ubx-docs-providers`](https://github.com/Ubiquex/ubx-docs-providers),

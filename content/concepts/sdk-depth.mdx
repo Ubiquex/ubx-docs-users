@@ -16,10 +16,10 @@ directly, it describes a desired end state and stops:
 
 ```go
 ubx.Main(ubx.Stack("payments", func() {
-    ubx.Intent(ubx.IntentInfo{Summary: "payments own SQS queue"})
-    ubx.Resource(sqs.Queue, "pipeline-events", sqs.QueueConfig{
-        Name: "pipeline-events",
-        MessageRetentionSeconds: 86400,
+    ubx.Intent(ubx.IntentInfo{Summary: "A queue for orders"})
+    ubx.Resource(sqs.Queue, "orders", sqs.QueueConfig{
+        QueueName:         "acme-orders",
+        VisibilityTimeout: 30,
     })
 }))
 ```
@@ -42,7 +42,7 @@ An SDK program is hermetic by construction, it has no access to the
 network, the filesystem, or the clock while it runs:
 
 ```bash
-ubx resolve create_platform.go
+ubx resolve create_platform.go --out resolved.json
 ```
 
 ```bash

@@ -32,6 +32,11 @@ Without an assistant, you find the same in
 [the file of the proposal](/concepts/audit-surface#without-an-assistant),
 under `intent`.
 
+A scan on the command line also says who it was. ubx needs to be allowed to
+read the audit log for this, with the same login as for the resources. For
+a Kubernetes cluster you
+[say where its log is](/tutorial/kubernetes/attribution).
+
 ## Why guessing at who made a change doesn't work
 
 Without real correlation against an actual audit log, "who did this"

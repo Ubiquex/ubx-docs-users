@@ -20,6 +20,7 @@ const SECTIONS = [
   { dir: "concepts", label: "Concepts" },
   { dir: "tutorial", label: "Tutorial" },
   { dir: "cli-reference", label: "CLI reference" },
+  { dir: "providers", label: "ubx's own providers" },
   { dir: "integrations", label: "Integrations" },
 ];
 

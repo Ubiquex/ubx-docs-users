@@ -1,80 +1,36 @@
 ---
-title: "Auditing across a real stack"
-description: "Metrics, and who set a value, for everything you've shipped here."
+title: "Auditing a stack"
+description: "Count what happened, and check the ledger."
 ---
 
-Close out the Azure track the same way you closed out AWS, reading your
-own real history back.
-
-## Real metrics
+This is the same on every cloud, because it reads only the ledger.
 
 ```bash
-ubx stats --stack payments
+ubx stats
 ```
+
+It counts the changes and the approvals, and says how much of the
+[drift](/concepts/drift) was settled. [`ubx stats`](/cli-reference/stats)
+has a sample and explains the lines.
+
+```bash
+ubx verify
+```
+
+It checks that nothing in the ledger was changed afterwards.
+[`ubx verify`](/cli-reference/verify) shows what it says when something was.
+
+To find out who set a value, ask your assistant:
 
 ```text
-ubx stats: 2 proposal(s) total
-
-By kind:
-  change: 1
-  drift_adopt: 1
-
-Acceptance method:
-  local: 2 (100%)
-
-Drift resolution: 0% (0 of 1 surfaced drift(s) resolved -- 0 adopted/superseded, 0 reverted, 1 still open)
-  (measures drift THIS LEDGER has a record of -- a drift never scanned,
-  or scanned and never accepted, leaves no trace for an offline fold to find)
-
-Attribution coverage: 100% (1 of 1 drift_adopt proposal(s) carry a real actor)
-
-Mean time-to-decision: 4m12s (1 sample(s))
-
-Drift by stack:
-  payments: 1
-```
-
-The one drift counts as open, although you kept the change. It stays open
-until the resource drifts again, or somebody undoes the change.
-
-## Who set a value
-
-Ask an assistant with [the ubx tools](/integrations/mcp):
-
-```text
-Who set the metadata of the pipeline-events queue?
-```
-
-Its `why` tool says which record set each attribute, and that record has
-who approved it. For a change that somebody made outside ubx and you kept,
-it also has who made it:
-
-```json
-"attribution": {
-  "actors": ["platform-admin@acme.onmicrosoft.com"]
-}
+Who set the TLS version of the storage account?
 ```
 
 Without an assistant, this is in
 [the files of the ledger](/concepts/audit-surface#without-an-assistant).
 
-## Verify the whole chain
-
-```bash
-ubx verify --stack payments
-```
-
-```bash
-verify: 2 proposal(s) checked
-chain: intact
-```
-
-## What you just did
-
-You read the ledger of an Azure stack the same way as any other: with
-`stats`, `verify` and your assistant.
-
 ## Next
 
-You've completed the Azure track. One track remains: running a ledger
-your whole team shares.
+<Card title="Remote Ledger Stores" icon="database" href="/tutorial/remote-stores">
+  Share a ledger with your team.
+</Card>

@@ -1,0 +1,52 @@
+---
+title: "Google Cloud"
+description: "Settings and login of ubiquex/google."
+order: 4
+---
+
+```bash
+ubx init --name payments --provider ubiquex/google --set project=acme-payments
+```
+
+## Settings
+
+| Setting | Needed | What it is |
+|---|---|---|
+| `project` | yes | The ID of the project where new resources are made, such as `my-project`. `gcloud config get project` prints it. |
+
+There is no setting for a region. A resource that is in a region says so
+itself.
+
+One resource can be in another project. It has the attribute `project` for
+that, which is fixed when the resource is created.
+
+## Login
+
+ubx looks in this order:
+
+1. The file that `GOOGLE_APPLICATION_CREDENTIALS` names. It can have the
+   key of a service account, the login of a person, or a federation.
+2. The file that `gcloud auth application-default login` writes.
+3. The service account of the machine, if ubx runs on Google Cloud.
+
+If there is none, a call says what to do:
+
+```text
+no login for Google Cloud: GOOGLE_APPLICATION_CREDENTIALS isn't set, there is no
+  /home/you/.config/gcloud/application_default_credentials.json, and this isn't a machine of
+  Google with a service account. Run `gcloud auth application-default login`, or set
+  GOOGLE_APPLICATION_CREDENTIALS to the file with a key or a federation
+```
+
+`gcloud auth login` alone is not enough. It logs in the command line, and
+not other programs.
+
+A file that names a program to run is refused.
+
+## Names of types
+
+A type is named after the service and the thing: `google_pubsub_topic`,
+`google_storage_bucket`, `google_run_service`. Where a thing can be in a
+region or global, the longer name is for the rarer one: there is
+`google_compute_address` and `google_compute_global_address`. An assistant
+finds them with the `schema` tool.

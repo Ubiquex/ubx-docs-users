@@ -1,0 +1,54 @@
+---
+title: "Azure"
+description: "Settings and login of ubiquex/azure."
+order: 3
+---
+
+```bash
+ubx init --name payments --provider ubiquex/azure \
+  --set subscription_id=11111111-2222-3333-4444-555555555555
+```
+
+An assistant asks you for the subscription if you don't name it.
+
+## Settings
+
+| Setting | Needed | What it is |
+|---|---|---|
+| `subscription_id` | yes | The subscription where new resources are made. `az account show` prints it as `id`. |
+| `tenant_id` | no | The Microsoft Entra tenant of the subscription. `az account show` prints it as `tenantId`. |
+
+With `tenant_id`, ubx refuses a login for another tenant. It can't change
+while the stack has resources of Azure.
+
+One resource can be in another subscription. It has the attribute
+`subscriptionId` for that, which is fixed when the resource is created.
+
+## Login
+
+ubx looks in this order:
+
+1. The variables of an application: `AZURE_CLIENT_ID` and
+   `AZURE_TENANT_ID`, with one of `AZURE_CLIENT_SECRET`,
+   `AZURE_CLIENT_CERTIFICATE_PATH` or `AZURE_FEDERATED_TOKEN_FILE`. The
+   tenant can come from the setting `tenant_id` too.
+2. The managed identity of the machine that ubx runs on.
+3. The login of the Azure command line.
+
+If there is none, a call says what to do:
+
+```text
+no login for Azure: there is nothing in the variables, this machine has no identity, and
+  there is no program az. Run `az login`, or set AZURE_TENANT_ID, AZURE_CLIENT_ID and
+  AZURE_CLIENT_SECRET
+```
+
+`az` can have logins for several tenants. If the stack names one,
+ubx asks for that one.
+
+## Names of types
+
+A type is named after the service and the thing: `azure_storage_account`,
+`azure_network_virtual_network`, `azure_container_registry`. These are not
+the `azurerm_` names of Terraform's provider, and the attributes are those
+of Azure's own API, such as `resourceGroupName`. An assistant finds them with the `schema` tool.

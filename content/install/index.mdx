@@ -5,17 +5,10 @@ description: "Install ubx from a GitHub release or build it from source."
 
 ## Before you start
 
-Two things are good to know before ubx manages anything real:
-
-- **Don't use an old ubx on a new ledger.** Once ubx v0.1.0 has written to
-  a ledger, a ubx from before that release must not be used on it. The old
-  one may misread what it finds there, and it may not warn you. If several
-  people share a ledger, upgrade together, CI included. If you have a
-  ledger from before, run [`ubx verify`](/cli-reference/verify) once after
-  the upgrade.
-- **Let ubx finish.** If you close your assistant or stop `ubx` while a
-  resource is being created, nobody knows whether the cloud finished it.
-  [What to do then](/concepts/executor#a-create-with-an-unknown-result).
+One thing is good to know before ubx manages anything real. **Let it
+finish.** If you close your assistant or stop `ubx` while a resource is
+being created, nobody knows whether the cloud finished it.
+[What to do then](/concepts/executor#a-create-with-an-unknown-result).
 
 ## GitHub Releases
 
@@ -98,5 +91,6 @@ There is no Homebrew tap yet.
 
 ## Next
 
-[Your first approved change](/integrations/mcp) takes about ten minutes
-and needs no cloud account.
+- [Your first approved change](/integrations/mcp), with an AI assistant.
+  It begins in an empty directory and makes a queue in your AWS account.
+- [Your first stack](/tutorial/setup/install), in a terminal.

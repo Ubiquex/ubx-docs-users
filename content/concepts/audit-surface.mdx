@@ -25,10 +25,10 @@ that set it, counted from 0:
 
 ```json
 "attributes": [
-  { "path": "id", "value": "pipeline-events", "set_by": 1 },
+  { "path": "queue_name", "value": "acme-orders", "set_by": 1 },
   {
-    "path": "message_retention_seconds",
-    "value": 345600,
+    "path": "visibility_timeout",
+    "value": 60,
     "set_by": 0,
     "changed_outside_ubx": "ubx did not set this. It was changed outside ubx, and keeping it was approved"
   }
@@ -61,30 +61,31 @@ jq -s -r 'sort_by(.acceptance.accepted_at)[] |
 ```
 
 ```text
-2026-12-28T18:15:36Z  ed9e8ec23e46  change  Create the orders widget
-2026-12-28T18:15:38Z  1dc12a6e9603  change  Move orders to production
-2026-12-28T18:16:17Z  f0c0d754cd21  change  Remove the orders widget
+2027-01-01T13:10:23Z  d6a9b1a490f8  settings  Start the shop stack on AWS in Frankfurt
+2027-01-01T13:10:24Z  c3d3f94e8e9f  change  Create the orders queue
+2027-01-01T13:10:35Z  4c7c7a7b5e71  drift_revert  Undo the hand edit
+2027-01-01T13:10:44Z  f6e2980e430c  drift_adopt  Keep the longer timeout
 ```
 
 `acceptance` says how it was approved and by whom, and `delta` what it
 changes. A create has all values, and a modify only the ones that differ:
 
 ```bash
-jq '.delta.modifies[] | {target, before, after}' ledger/proposals/1dc12a6e9603*.prop.json
+jq '.delta.modifies[] | {target, before, after}' ledger/proposals/4c7c7a7b5e71*.prop.json
 ```
 
 ```json
 {
   "target": {
-    "stack": "payments",
-    "type": "fake_widget",
+    "stack": "shop",
+    "type": "aws_sqs_queue",
     "name": "orders"
   },
   "before": {
-    "tags.env": "staging"
+    "visibility_timeout": 60
   },
   "after": {
-    "tags.env": "production"
+    "visibility_timeout": 30
   }
 }
 ```
@@ -93,7 +94,7 @@ A proposal in the ledger was approved. Whether it happened is in the apply
 record:
 
 ```bash
-jq .summary.outcome ledger/applies/1dc12a6e9603*.apply.json
+jq .summary.outcome ledger/applies/4c7c7a7b5e71*.apply.json
 ```
 
 ```text
@@ -101,8 +102,6 @@ jq .summary.outcome ledger/applies/1dc12a6e9603*.apply.json
 ```
 
 These are good for reading only. If you change one, the chain is broken.
-Files from an older ubx can have a
-[password in them](/concepts/secrets#a-ledger-from-an-older-ubx).
 
 A ledger in a [remote store](/concepts/remote-stores) has the same
 documents as objects in the bucket.
@@ -114,21 +113,15 @@ ubx verify
 ```
 
 ```text
-verify: 3 proposal(s) checked
+verify: 5 proposal(s) checked
 chain: intact
-acceptance: 0 re-derived, 3 convenience-tier (local), 0 inconclusive
+acceptance: 0 re-derived, 5 convenience-tier (local), 0 inconclusive
 ```
 
 It computes every hash again and checks every link. It asks no provider,
 and trusts nothing that the ledger says about itself. Run it before
 you rely on what you read in the files. See
 [Hash-Chain Verification](/concepts/verification).
-
-## A ledger with several stacks
-
-The tools need a ledger that holds one stack only. If yours holds more,
-`ubx mcp` refuses to serve it, and its history can only be read from the
-files. `ubx verify`, `ubx stats` and `ubx scan` still take it.
 
 ## See also
 

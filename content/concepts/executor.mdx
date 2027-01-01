@@ -17,10 +17,11 @@ ubx ship
 ```
 
 ```text
-  ✓ payments.fake_widget.orders  : shipped                                            0:00
-  ✓ payments.fake_widget.consumer: shipped                                            0:00
+  ✓ payments.aws_sqs_queue.dead-letters: shipped                                            0:05
 
-2 resource(s), 2 shipped, 0 failed, 0 still unknown -- outcome: shipped · total 0:00
+  ✓ payments.aws_sqs_queue.orders      : shipped                                            0:05
+
+2 resource(s), 2 shipped, 0 failed, 0 still unknown -- outcome: shipped · total 0:10
 ```
 
 ## A provider's word is not enough
@@ -46,9 +47,9 @@ The whole apply has no limit unless you set one with
 own that is long enough. If the CI system kills ubx during a create, you
 have an unknown result.
 
-If your cloud credentials are temporary and set as variables, they can
-expire during a long apply. ubx can't renew them. It gets new ones when it
-is started again.
+If your login is temporary and set as variables, it can expire during a
+long apply, and ubx can't renew it. A login that the cloud's own tool keeps
+is renewed while ubx waits, for [ubx's own providers](/providers/index#the-login-says-who).
 
 ## One at a time
 
@@ -94,9 +95,9 @@ tried again, you could end up with two databases.
 So it stops and asks you. On the command line:
 
 ```text
-ship: nothing was applied: an earlier attempt asked for payments.fake_widget.orders to be
+ship: nothing was applied: an earlier attempt asked for payments.aws_sqs_queue.orders to be
   created, and nobody knows whether that went through. Look at the provider. If it is not
-  there, pass --confirm-create-again payments.fake_widget.orders. If it is there, adopt it
+  there, pass --confirm-create-again payments.aws_sqs_queue.orders. If it is there, adopt it
   with `ubx scan --lookup` and `ubx accept`, and plan whatever else this change did not
   apply again
 ```
@@ -106,22 +107,23 @@ Look in your cloud console, or with the cloud's own command line tool.
 **It is not there.** Say so, and ubx creates it:
 
 ```bash
-ubx ship 2fa1e6b3c6a5 --confirm-create-again payments.fake_widget.orders
+ubx ship 2fa1e6b3c6a5 --confirm-create-again payments.aws_sqs_queue.orders
 ```
 
 With an assistant, ask it to plan the create again. The approval page
 reminds you to look first.
 
 **It is there.** Have the ledger take it over. You need whatever
-identifies the resource to the provider. For many types that is the ID:
+[identifies the resource](/cli-reference/scan#take-over-a-resource) to the
+provider. For a queue that is its URL:
 
 ```bash
-ubx scan --stack payments --type fake_widget --name orders \
-  --lookup '{"id":"computed-id-orders","name":"orders"}'
+ubx scan --type aws_sqs_queue --name orders \
+  --lookup '{"queue_url":"https://sqs.eu-central-1.amazonaws.com/481203957716/acme-orders"}'
 ```
 
 ```text
-New resource found  payments.fake_widget.orders
+New resource found  payments.aws_sqs_queue.orders
 
   adoption      a5290b64e318     record-only · adopts into the ledger
 

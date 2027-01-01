@@ -1,54 +1,35 @@
 ---
-title: "Determinism and the double-run rule"
-description: "Why zero AI here means the same program always produces the same output."
+title: "The same result every time"
+description: "Why ubx runs your program twice."
 ---
 
-The previous tutorial proved three languages resolve identically. This
-one shows the actual mechanism that guarantees a single program is
-consistent with *itself*, every time it runs.
+A plan is only worth reviewing if the program behind it always says the
+same. So ubx runs every program twice and compares the two results. You
+don't see this, unless they differ. Then ubx refuses.
 
-## Resolve the same program twice
+## Why two runs could differ
+
+The program could use the time, a random number, or a map whose order
+changes. Most of that isn't possible in the first place. The sandbox that
+a program runs in has no network, and it doesn't see your files or your
+environment.
+
+So don't read a value from a file or a variable in a program. Write it into
+the program, or refer to a resource that has it.
+
+## Try it
 
 ```bash
-ubx resolve create_platform.go --out run1.json
-ubx resolve create_platform.go --out run2.json
-diff run1.json run2.json
+ubx resolve create_platform.go --out one.json
+ubx resolve create_platform.go --out two.json
+diff one.json two.json
 ```
 
-```bash
-(no output)
-```
-
-Identical output, byte for byte.
-
-## What's actually happening underneath
-
-Every SDK evaluation genuinely runs your program twice, silently, and
-compares the two results before ever handing you one. You never see the
-first run unless something's actually wrong.
-
-If a program ever depended on something that isn't truly fixed, an
-unordered map, a timestamp, the two runs would disagree, and resolution
-would refuse outright rather than silently pick one.
-
-## Why this matters for you directly
-
-Your program has no access to the network, the filesystem, or the clock
-while it runs. Its only real inputs are its own arguments. That's not a
-restriction you have to remember to respect, it's structurally
-enforced, the same hermetic sandbox every SDK evaluation runs inside.
-
-## What you just did
-
-You confirmed directly that determinism here isn't a promise you have
-to trust, it's an active check that runs on every single resolution,
-silently, before you ever see a result.
+The only difference is the time in `resolved_at`. Everything that the
+program said is the same.
 
 ## Next
 
-You've completed every Basic track. Real operational patterns come
-next, starting with drift.
-
 <Card title="Drift & Adoption" icon="arrows-rotate" href="/tutorial/drift">
-  Cause real drift, adopt or revert it, read real attribution.
+  Change the queue by hand, and let ubx find it.
 </Card>

@@ -16,7 +16,8 @@ file, or creates it:
 - **macOS**: `~/Library/Application Support/Claude/claude_desktop_config.json`
 - **Windows**: `%APPDATA%\Claude\claude_desktop_config.json`
 
-Add `ubx`, with the root of your own stack:
+Add `ubx`, with the directory of your own stack. For a new stack, make an
+empty one first:
 
 ```json
 {
@@ -29,9 +30,8 @@ Add `ubx`, with the root of your own stack:
 }
 ```
 
-The root is the directory that holds the stack's `.ubx/`. Claude Desktop
-doesn't start ubx there, so `--serve` is needed. Repeat it for more
-stacks.
+Claude Desktop doesn't start ubx in that directory, so `--serve` is
+needed. Repeat it for more stacks.
 
 There is no ubx for Windows. From a Windows machine, use
 [ubx on a remote machine](/integrations/mcp-remote).

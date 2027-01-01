@@ -1,16 +1,11 @@
 ---
 title: "ubx verify"
-description: "Independently re-verify the entire ledger's chain integrity, offline."
+description: "Check a ledger from its own files: was anything in it changed afterwards?"
 ---
 
-This is the auditor's command. It looks for proposals that were edited
-after they were approved. It re-checks everything without trusting a
-single already-computed value: every proposal's own hash against its own
-ID, every parent link, every sealed apply record, every redacted marker's
-real shape. Loopback acceptances need nothing extra: it re-checks them
-from the ledger alone.
-
-If your ledger is older than ubx v0.1.0, run it once after the upgrade.
+`ubx verify` checks a whole ledger. It finds entries that were changed after
+they were written, and approvals that were changed after something was built
+on them. It needs only the files of the ledger, and asks no cloud.
 
 ## Usage
 
@@ -20,148 +15,113 @@ ubx verify [flags]
 
 ## Examples
 
-A clean chain:
+Everything is fine:
 
 ```bash
 ubx verify
 ```
 
-```bash
-verify: 47 proposal(s) checked
+```text
+verify: 5 proposal(s) checked
 chain: intact
-acceptance: 3 re-derived, 44 convenience-tier (local), 0 inconclusive
+acceptance: 0 re-derived, 5 convenience-tier (local), 0 inconclusive
 ```
 
-Somebody edited the first of three proposals:
+`convenience-tier` means approved in a terminal. There is nothing more to
+check about such an approval. `re-derived` counts those on the
+[approval page](#approvals-on-the-page).
 
-```bash
-ubx verify
+Somebody changed who approved the second entry:
+
+```text
+verify: 4 proposal(s) checked
+  637c30b1c96a52857ec9c1fc9268bbef3e4e3e3eeafd69b2887cc5fc0081ab3f: acceptance_mismatch -- its approval is not the one that attempt 1 to apply it ran on, by the record of that
+chain: BROKEN (1 finding(s), see above)
+acceptance: 0 re-derived, 4 convenience-tier (local), 0 inconclusive
+verify: 1 chain finding(s), 0 acceptance re-derivation(s) failed -- see above
 ```
 
-```bash
-verify: 3 proposal(s) checked
-  a4fd81e4d9c5775150d492cd3d5da51b7a70d5d5ec93ca32ff311a913c69fc70: hash_mismatch -- recomputed content hash 80271f12e65a39d0eb1cc2214d00840458572d3c0726609a6c56c9a039b8f988 does not match its own id
-  ca2ab797fe42477d45ecd9aef76a7a93579ff425611f87b1c8e3edb271f25283: tainted_descendant -- this proposal's own hash checks out, but it extends a chain that already contains a tampered proposal
-  07e2463d461fd84173a61ade68351bf865ab717eefdbd434d651a18258163e28: tainted_descendant -- this proposal's own hash checks out, but it extends a chain that already contains a tampered proposal
+Somebody changed what the second entry says. Those after it are built on it,
+so they are listed too:
+
+```text
+verify: 4 proposal(s) checked
+  637c30b1c96a52857ec9c1fc9268bbef3e4e3e3eeafd69b2887cc5fc0081ab3f: hash_mismatch -- recomputed content hash b04fb5001de642bdd808efb1007d170d832522c6f5904aaa755ef222efd28c82 does not match its own id
+  afba42610bcc94c6734b0ec9846828010f2ddc255e521c52522ec10ab396c3f6: tainted_descendant -- this proposal's own hash checks out, but it extends a chain that already contains a tampered proposal
+  8b8703dcd5b1f3ee416c02de54131fe78f6ada3398c9c46f78500eeabb27554f: tainted_descendant -- this proposal's own hash checks out, but it extends a chain that already contains a tampered proposal
 chain: BROKEN (3 finding(s), see above)
-acceptance: 0 re-derived, 3 convenience-tier (local), 0 inconclusive
+acceptance: 0 re-derived, 4 convenience-tier (local), 0 inconclusive
+verify: 3 chain finding(s), 0 acceptance re-derivation(s) failed -- see above
 ```
 
-A loopback acceptance that checks out:
+ubx doesn't plan or apply anything with such a ledger. Get the entry back
+from version control:
 
 ```bash
-ubx verify
+git log -p -- ledger/proposals/637c30b1c96a*
 ```
 
-```bash
-verify: 1 proposal(s) checked
-chain: intact
-acceptance: 1 re-derived, 0 convenience-tier (local), 0 inconclusive
-  23f09fe5b62c338e4d309d165b033d8fd70e56499f1091198eb6a7500b04dd0c (loopback): VERIFIED -- the stored render is intact and is exactly what this proposal renders to; it attests presence at the machine, not identity
-```
+## Exit codes
 
-The same ledger after the stored render was deleted:
-
-```bash
-ubx verify
-```
-
-```bash
-verify: 1 proposal(s) checked
-chain: intact
-acceptance: 1 re-derived, 0 convenience-tier (local), 0 inconclusive
-  23f09fe5b62c338e4d309d165b033d8fd70e56499f1091198eb6a7500b04dd0c (loopback): FAILED -- the ledger store holds no render under rendered_hash 2863eceeee2b78f886b0e40b9578aa2361f288f68204b5da2cf3a00fd026ab7d; what the approver saw cannot be shown
-verify: 0 chain finding(s), 1 acceptance re-derivation(s) failed -- see above
-```
+| Code | Meaning |
+|---|---|
+| `0` | Everything checks out. |
+| `1` | Something doesn't. |
+| `2` | The ledger couldn't be read. |
 
 ## Flags
 
-<ResponseField name="--ledger-dir" type="string" default=".">
-  Root directory containing `ledger/` and `.ubx/` (default `.`).
+<ResponseField name="--ledger" type="string">
+  The stack's ledger: a directory, or the address of a remote store. Without it, what `UBX_LEDGER` says, or else the working directory.
 </ResponseField>
-
-<ResponseField name="--stack" type="string">
-  Which stack to verify. Required only for a remote ledger store.
-</ResponseField>
-
-
 
 <ResponseField name="--json">
-  Emit one JSON document instead of human text.
+  Print one JSON document.
 </ResponseField>
 
+## The newest entry
 
-## Notes
+The approval of an entry is covered by what comes after it: the next entry,
+or the record of applying it. For the newest entry there may be neither
+yet, and ubx says so:
 
-Nothing in the ledger is signed, so there are changes to it that this
-command [can't see](/concepts/verification#what-it-cant-see).
-
-Run it with a ubx that is at least as new as the newest one that wrote to
-the ledger. An older one can call a chain broken that is fine.
-
-Local (`yes`-typed) acceptances are honestly reported as
-convenience-tier, there's nothing external to independently re-derive
-them against. Reporting one as fully "verified" would be exactly the
-kind of rounding-up this command exists to refuse. "Couldn't check" and
-"checked and found a problem" are always kept distinct, never collapsed
-into one result.
-
-## Acceptances from a removed method
-
-Ledgers can hold acceptances made earlier by merging or approving a pull
-request (`pr_merge`, `pr_review`). Those methods have been removed, along
-with the pull-request workflow that produced them. Their records are
-history: they still read, the chain they sit in still verifies, and
-`ubx verify` reports them as exactly what they are, never as verified
-and never as a failure. They do not change the exit code.
-
-```bash
-ubx verify
+```text
+Nothing covers the approval of the newest entry,
+  8b8703dcd5b1f3ee416c02de54131fe78f6ada3398c9c46f78500eeabb27554f, yet. Until something
+  comes after it or it is applied, verify can't say whether that approval was changed.
 ```
 
-```bash
-verify: 2 proposal(s) checked
-chain: intact
-acceptance: 0 re-derived, 0 convenience-tier (local), 0 inconclusive, 2 from a removed method (not re-verified)
-  92875f548398ac39bec2bda8ef74e0930fda2cf8d548eb3ae71d51741b92ee91 (pr_merge): NOT RE-VERIFIED -- pr_merge, approval derived from a merged pull request: a removed acceptance method (UBI-300), recorded as history and no longer re-verifiable
-  93b4ca7bd91b1a6f0efd915db98cb3929a399839e9411aa8adf419c5d9f2f9a8 (pr_review): NOT RE-VERIFIED -- pr_review, approval derived from a pull request review: a removed acceptance method (UBI-300), recorded as history and no longer re-verifiable
-```
+Nothing in a ledger is signed, so there are changes that this command
+[can't see](/concepts/verification#what-it-cant-see).
 
-With `--json`, `acceptance.removed_method` counts them and each check
-carries `"removed_method": true`.
+Use a ubx that is at least as new as the newest one that wrote to the
+ledger. An older one can call a chain broken that is fine.
 
-## Loopback acceptances
+## Approvals on the page
 
-A `loopback` acceptance is recorded when someone approves a change on
-the approval page the local MCP server serves. Along with the approval,
-it records `rendered_hash`: the hash of the exact page the approver was
-shown, which the ledger keeps.
+If somebody approved on the page that `ubx mcp` serves, the method is
+`loopback`. The ledger keeps the page as it was shown, and the approval has
+its hash, `rendered_hash`.
 
-`ubx verify` checks three things, offline, from the ledger alone:
+`ubx verify` checks three things:
 
 1. The stored page exists.
 2. It still hashes to `rendered_hash`.
 3. Rendering the proposal again produces exactly those bytes.
 
-A pass means the record holds the real page the approval was given on,
-and that page is a faithful rendering of the proposal that was accepted,
-not a summary someone wrote about it.
+It can't say **who** approved. Somebody at the machine pressed the button,
+and that is why the ledger has `loopback:presence` and no name.
 
-It does **not** say who approved. The loopback page proves that someone
-at the machine running the server clicked, nothing more, which is why
-the approver is recorded as `loopback:presence` rather than a name.
-Proving who approved needs a server that holds identity.
-
-Each failure is reported separately, and `--json` names it in `outcome`:
+With `--json`, `outcome` says how it ended:
 
 | `outcome` | Result | Meaning |
 |---|---|---|
 | `verified` | pass | All three checks hold. |
-| `rendered_missing` | failed | The ledger no longer holds the page. What the approver saw cannot be shown, so the record is not treated as proven. |
+| `rendered_missing` | failed | The ledger no longer holds the page. Nobody can tell what was shown. |
 | `rendered_hash_mismatch` | failed | The stored page was altered after it was stored. |
 | `rerender_differs` | failed | The page is intact, but the proposal renders to something else with the same renderer. |
 | `no_rendered_hash` | failed | The acceptance names no page at all. |
-| `renderer_version_changed` | inconclusive | The page is intact, but a different version of the renderer produced it, so this binary cannot reproduce it. Not a failure, and not a pass. |
+| `renderer_version_changed` | inconclusive | The page is intact, but a different version of the renderer produced it, so this ubx can't compare it. Neither a failure nor a pass. |
 
 A failed check exits 1. An inconclusive one does not change the exit code.
 

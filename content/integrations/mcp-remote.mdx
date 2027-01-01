@@ -17,7 +17,8 @@ instead of `ubx`, and `ssh` brings the approval page to your browser.
 
 ## Before you start
 
-- ubx is installed on the remote machine, and the stack is there.
+- ubx is installed on the remote machine, and the stack has a directory
+  there. For a new stack, that is an empty one.
 - You can log in there with an SSH key, and without typing anything. The
   assistant starts `ssh` with no terminal, so nobody can type a password
   or a passphrase. Use a key that your SSH agent has loaded.
@@ -141,8 +142,8 @@ give it time to finish first.
 ## Credentials and PATH
 
 A command that `ssh` starts doesn't read your login profile. It may not
-find `ubx`, and it may lack the variables with your cloud credentials or
-your [secrets](/concepts/secrets). If your profile sets them, start ubx
+find `ubx`, and it may lack the variables with your
+[login](/providers/index#the-login-says-who) or your [secrets](/concepts/secrets). If your profile sets them, start ubx
 through a login shell:
 
 ```bash

@@ -1,0 +1,84 @@
+---
+title: "AWS"
+description: "Settings and login of ubiquex/aws."
+order: 2
+---
+
+```bash
+ubx init --name payments --provider ubiquex/aws --set region=eu-central-1
+```
+
+An assistant needs the same: "This stack is on AWS in Frankfurt."
+
+## Settings
+
+| Setting | Needed | What it is |
+|---|---|---|
+| `region` | yes | The region where new resources are made, such as `eu-central-1`. `aws configure get region` prints the one of your profile. |
+| `account_id` | no | The AWS account of this stack, 12 digits. `aws sts get-caller-identity` prints it as `Account`. |
+
+With `account_id`, ubx compares it with your login before it does anything
+else. That protects you from the wrong profile:
+
+```text
+the login of AWS is for the account 481203957716, and the setting account_id of this stack is
+  111111111111. No request was sent with it. Choose a login for that account, for example
+  with AWS_PROFILE. `aws sts get-caller-identity` shows the account of a login
+```
+
+`account_id` can't change while the stack has resources of AWS. `region`
+can. What is already there stays in its region.
+
+The regions of GovCloud, of China and of the European Sovereign Cloud work
+too.
+
+## Another region for one resource
+
+Every type of AWS has the attribute `aws_region`:
+
+```json
+{
+  "type": "aws_s3_bucket",
+  "name": "reports",
+  "op": "create",
+  "config": { "bucket_name": "acme-reports", "aws_region": "eu-west-1" }
+}
+```
+
+It is fixed when the resource is created.
+
+## Login
+
+ubx looks where the AWS command line looks, in this order:
+
+1. Variables: `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY`, and
+   `AWS_SESSION_TOKEN` if there is one.
+2. Your profile, or the one in `AWS_PROFILE`. It can have keys, a role,
+   single sign-on, or a program that gives a login.
+3. A federation, as CI systems use it, with `AWS_ROLE_ARN` and
+   `AWS_WEB_IDENTITY_TOKEN_FILE`.
+4. The role of the container or the machine that ubx runs on.
+
+If there is none, a call says what to do:
+
+```text
+no login for AWS: there is none in the variables, in a profile or in this machine. Run `aws
+  sso login` or `aws login`, or set AWS_PROFILE, or AWS_ACCESS_KEY_ID and
+  AWS_SECRET_ACCESS_KEY. `aws sts get-caller-identity` shows whether the login works
+```
+
+If your cluster is on EKS, see also
+[the Kubernetes page](/providers/kubernetes#a-cluster-on-eks).
+
+## Names of types
+
+A type is named after the service and the thing: `aws_sqs_queue`,
+`aws_s3_bucket`, `aws_iam_role`. Many are called as in Terraform's
+provider, and some are not. A database is `aws_rds_dbinstance`. The
+attributes have the names that AWS gives them, so a queue has `queue_name`
+and not `name`. An assistant finds both with the `schema` tool.
+
+## Next
+
+- [Your first approved change](/integrations/mcp), with a queue on AWS
+- [Settings of a stack](/concepts/stack-settings)

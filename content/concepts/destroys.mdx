@@ -18,8 +18,8 @@ An assistant names it in `destroys` when it calls
 ```json
 {
   "stack": "payments",
-  "summary": "Remove the consumer",
-  "change": { "destroys": ["payments.fake_widget.consumer"] }
+  "summary": "Remove the dead-letter queue",
+  "change": { "destroys": ["payments.aws_sqs_queue.dead-letters"] }
 }
 ```
 
@@ -33,7 +33,7 @@ tick, and on the command line a flag:
 
 ```bash
 ubx plan remove.json
-ubx ship f92fcb12e3fe --confirm-destroys
+ubx ship bec5b8c4203a --confirm-destroys
 ```
 
 ## When ubx refuses
@@ -43,9 +43,9 @@ what it is and where:
 
 ```text
 plan: resolve: destroy target is still referenced by a resource this proposal does not also
-  destroy or update: payments.fake_widget.orders is still referenced by
-  payments.fake_widget.consumer (tags.queue), which this proposal does not also destroy or
-  update
+  destroy or update: payments.aws_sqs_queue.dead-letters is still referenced by
+  payments.aws_sqs_queue.orders (redrive_policy.deadLetterTargetArn), which this proposal does
+  not also destroy or update
 ```
 
 Destroy both in one change, or change the other one so that it doesn't
@@ -61,10 +61,10 @@ anything, ubx reads every resource that is to be destroyed. If one is not
 what you approved, nothing is applied at all:
 
 ```text
-  ! payments.fake_widget.orders: nothing was applied in this attempt. Before applying
+  ! payments.aws_sqs_queue.dead-letters: nothing was applied in this attempt. Before applying
     anything, ubx reads every resource the change still has to destroy. Not what was
-    approved for destruction any more: payments.fake_widget.orders (tags.env). ubx does
-    not destroy what nobody reviewed. …
+    approved for destruction any more: payments.aws_sqs_queue.dead-letters
+    (visibility_timeout). ubx does not destroy what nobody reviewed. …
 ```
 
 Somebody used the resource after you decided to destroy it, and you should

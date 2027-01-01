@@ -1,0 +1,54 @@
+---
+title: "Datadog"
+description: "Settings and login of ubiquex/datadog."
+order: 8
+---
+
+```bash
+ubx init --name monitoring --provider ubiquex/datadog --set site=datadoghq.eu
+```
+
+## Settings
+
+| Setting | Needed | What it is |
+|---|---|---|
+| `site` | no | The Datadog site of your organization. Without it, that is `datadoghq.com`. |
+
+Look at the address of your Datadog pages. What it ends with is your site:
+`https://us5.datadoghq.com` is `us5.datadoghq.com`. It is one of these:
+
+- `datadoghq.com`
+- `us3.datadoghq.com`
+- `us5.datadoghq.com`
+- `ap1.datadoghq.com`
+- `ap2.datadoghq.com`
+- `uk1.datadoghq.com`
+- `datadoghq.eu`
+- `ddog-gov.com`
+- `us2.ddog-gov.com`
+
+Any other name is refused before your keys are sent anywhere. ubx notices a
+typing mistake at the first plan or scan, and not yet when you approve the
+settings.
+
+`site` can't change while the stack has resources of Datadog.
+
+## Login
+
+Datadog wants two keys, and ubx reads them from variables:
+
+- `DD_API_KEY` and `DD_APP_KEY`, or
+- `DATADOG_API_KEY` and `DATADOG_APP_KEY`.
+
+You make both in Datadog under Organization Settings. If they aren't set, a
+call says so:
+
+```text
+no login for Datadog: DD_API_KEY and DATADOG_API_KEY aren't set. Set DD_API_KEY and
+  DD_APP_KEY. Datadog makes both under Organization Settings
+```
+
+## Names of types
+
+A type is named after the thing: `datadog_monitor`, `datadog_dashboard`. An
+assistant finds the others with the `schema` tool.

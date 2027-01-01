@@ -14,14 +14,14 @@ and compares them with the ledger. You get the values on both sides. On the
 command line, `ubx scan` does the same:
 
 ```bash
-ubx scan --stack payments
+ubx scan
 ```
 
 ```text
-drifted: payments.fake_widget.orders
-    ~ tags.env: "staging" -> "production"
-    attribution: not known (ubx has no audit log to read for this provider)
-    next: ubx scan --stack payments --type fake_widget --name orders --propose adopt  (to keep this. Or --propose revert, to undo it)
+drifted: payments.aws_sqs_queue.orders
+    ~ visibility_timeout: 30 -> 60
+    next: ubx scan --type aws_sqs_queue --name orders --propose adopt  (to keep this. Or
+      --propose revert, to undo it)
 
 1 resource(s) scanned, 1 drifted
 ```
@@ -48,10 +48,10 @@ Ask it to scan the stack, and say which of the two you want. It calls
 values:
 
 ```text
-~ undo payments.fake_widget.orders
-    What the ledger recorded wins: applying this puts it back, and overwrites what
-      somebody changed outside ubx.
-    tags.owner: recorded "payments", live "contractor"
+~ undo shop.aws_sqs_queue.orders
+    What the ledger recorded wins: applying this puts it back, and overwrites what somebody
+      changed outside ubx.
+    visibility_timeout: recorded 30, live 60
 ```
 
 If you keep the change, your approval is all it takes. If you undo it, the
@@ -62,15 +62,14 @@ assistant applies the plan after you approved.
 `ubx scan --propose both` writes both proposals, and you ship one:
 
 ```text
-Drift found  payments.fake_widget.orders
+Drift found  payments.aws_sqs_queue.orders
 
-  drift_adopt   222655c8179c     record-only · records what is there now
-      ~ 1 attribute(s) changed: tags.env
-      attribution: not known (ubx has no audit log to read for this provider)
-  drift_revert  dd1a2fcd934a     restores the ledger's own recorded state
-      ~ 1 attribute(s) changed: tags.env
+  drift_adopt   b1584a780d07     record-only · records what is there now
+      ~ 1 attribute(s) changed: visibility_timeout
+  drift_revert  afba42610bcc     restores the ledger's own recorded state
+      ~ 1 attribute(s) changed: visibility_timeout
 
-  saved to plan store            next: ubx ship 222655c8179c  (or dd1a2fcd934a)
+  saved to plan store            next: ubx ship b1584a780d07  (or afba42610bcc)
 
 
 1 resource(s) scanned, 1 drifted, 2 proposal(s) saved
@@ -98,8 +97,14 @@ once more before it writes that down. Nothing is destroyed.
 To get the resource back, record it as gone first. Then plan a new create,
 or a [restore](/cli-reference/mcp#go-back-to-an-earlier-state).
 
-`not_found` doesn't always mean deleted. The credentials may be for
-another account, or ubx may look in the wrong region. Check that first.
+For [ubx's own providers](/providers), `not_found` means that nothing is
+there. Still check that you are logged in to the right account. Say
+which one it has to be in the [settings](/concepts/stack-settings), and ubx
+checks that for you.
+
+[One of Terraform's providers](/providers/terraform#what-is-different) may
+answer in a way that leaves it open. The scan then says `unreadable`, and
+nothing is recorded as gone.
 
 ## What a scan can't see
 

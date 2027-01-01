@@ -23,9 +23,9 @@ ubx verify
 ```
 
 ```text
-verify: 3 proposal(s) checked
+verify: 5 proposal(s) checked
 chain: intact
-acceptance: 0 re-derived, 3 convenience-tier (local), 0 inconclusive
+acceptance: 0 re-derived, 5 convenience-tier (local), 0 inconclusive
 ```
 
 A clean run recomputes every proposal's hash from scratch and confirms that
@@ -33,39 +33,56 @@ every `parent` matches. For a change that was approved on the
 [approval page](/cli-reference/mcp#approve-or-decline) it also checks that
 the page is still there, unaltered, and is what the proposal looks like.
 
+The approval is not part of the ID, because the ID is what gets approved.
+So it is covered in another way. The next entry has a hash of the approval
+before it, and so has the record of each attempt to apply it.
+
 ## What an edit looks like
 
-Here somebody changed the summary in the first of three proposals. ubx
-says which one, and that the two after it can't be relied on either:
-
-```bash
-ubx verify
-```
+Here somebody changed what the second of four proposals says. ubx says
+which one, and that the two after it can't be relied on either:
 
 ```text
-verify: 3 proposal(s) checked
-  a4fd81e4d9c5775150d492cd3d5da51b7a70d5d5ec93ca32ff311a913c69fc70: hash_mismatch -- recomputed content hash 80271f12e65a39d0eb1cc2214d00840458572d3c0726609a6c56c9a039b8f988 does not match its own id
-  ca2ab797fe42477d45ecd9aef76a7a93579ff425611f87b1c8e3edb271f25283: tainted_descendant -- this proposal's own hash checks out, but it extends a chain that already contains a tampered proposal
-  07e2463d461fd84173a61ade68351bf865ab717eefdbd434d651a18258163e28: tainted_descendant -- this proposal's own hash checks out, but it extends a chain that already contains a tampered proposal
+verify: 4 proposal(s) checked
+  637c30b1c96a52857ec9c1fc9268bbef3e4e3e3eeafd69b2887cc5fc0081ab3f: hash_mismatch -- recomputed content hash b04fb5001de642bdd808efb1007d170d832522c6f5904aaa755ef222efd28c82 does not match its own id
+  afba42610bcc94c6734b0ec9846828010f2ddc255e521c52522ec10ab396c3f6: tainted_descendant -- this proposal's own hash checks out, but it extends a chain that already contains a tampered proposal
+  8b8703dcd5b1f3ee416c02de54131fe78f6ada3398c9c46f78500eeabb27554f: tainted_descendant -- this proposal's own hash checks out, but it extends a chain that already contains a tampered proposal
 chain: BROKEN (3 finding(s), see above)
-acceptance: 0 re-derived, 3 convenience-tier (local), 0 inconclusive
+acceptance: 0 re-derived, 4 convenience-tier (local), 0 inconclusive
+verify: 3 chain finding(s), 0 acceptance re-derivation(s) failed -- see above
 ```
+
+And here somebody put another name into the approval of that proposal:
+
+```text
+verify: 4 proposal(s) checked
+  637c30b1c96a52857ec9c1fc9268bbef3e4e3e3eeafd69b2887cc5fc0081ab3f: acceptance_mismatch -- its approval is not the one that attempt 1 to apply it ran on, by the record of that
+chain: BROKEN (1 finding(s), see above)
+acceptance: 0 re-derived, 4 convenience-tier (local), 0 inconclusive
+verify: 1 chain finding(s), 0 acceptance re-derivation(s) failed -- see above
+```
+
+You don't have to run `ubx verify` to be safe from such a ledger. Every
+command that plans or applies checks the chain first, and refuses if it is
+broken.
 
 ## What it can't see
 
 Nothing in the ledger is signed. A hash shows that content and ID belong
-together. It doesn't show who wrote them. So somebody who can write to the
-ledger's files can do two things that `ubx verify` doesn't notice:
+together. It doesn't show who wrote them. So two things stay hidden from
+`ubx verify`:
 
-- Edit the approval alone: the name, the time or the method. The ID is made
-  before anybody approves, so the approval is not part of it.
-- Edit an old proposal, and then compute its hash and every one after it
-  again. That takes a small program, and the result is a chain that fits.
+- **An edit of the newest approval**, as long as nothing came after it and
+  it wasn't applied. ubx says when that is so.
+- **A chain that somebody computed again.** Somebody who can write to the
+  ledger's files can edit an old proposal, and then compute its hash and
+  every one after it again. That takes a small program, and the result is a
+  chain that fits.
 
-What helps is a copy that this person can't write to. Keep the ledger in
-git and push it to a server that refuses to rewrite history, or keep the
-newest ID somewhere else. A chain that was computed again ends in another
-ID. For the first kind of edit, compare the files.
+Against the second, keep a copy that this person can't write to. Push the
+ledger to a git server that refuses to rewrite history, or keep the newest
+ID somewhere else. A chain that was computed again ends in another ID. That
+one ID covers every proposal before it, and their approvals too.
 
 ## Why it matters
 

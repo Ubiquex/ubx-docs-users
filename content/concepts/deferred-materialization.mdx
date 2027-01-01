@@ -17,7 +17,7 @@ doesn't keep you from approving the proposal. It says that this exact value
 will be known once its own resource ships:
 
 ```json
-{ "policy": "{\"Resource\":{\"$computed\":{\"from\":\"payments.aws_sqs_queue.pipeline-events.arn\"}}}" }
+{ "policy": "{\"Resource\":{\"$computed\":{\"from\":\"payments.aws_sqs_queue.orders.arn\"}}}" }
 ```
 
 At ship time, once the queue has actually shipped and its real ARN is

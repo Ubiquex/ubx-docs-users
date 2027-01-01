@@ -1,214 +1,131 @@
 ---
 title: "ubx scan"
-description: "Compare live infrastructure against the ledger, one resource, a whole fleet, or bulk onboarding."
+description: "Compare what is live with what the ledger has, and take over what the ledger doesn't have."
 ---
 
-`ubx scan` is how drift and new resources actually get found. Its exact
-behavior depends on which mode you invoke: scan one specific resource,
-scan every resource a stack's ledger already tracks, bulk-onboard from a
-Terraform state file, or discover resources directly from the cloud with
-no state file at all.
-
-A scan of what the ledger holds only looks. It shows what differs and
-saves nothing. To settle a difference, scan with `--propose`. That saves a
-plan, and prints the `ubx ship` command for it.
-
-A resource that the ledger doesn't hold can only be adopted, so the modes
-that find one make a proposal without `--propose`. No scan ever changes a
-resource.
+`ubx scan` reads your resources and compares them with the ledger. It
+never changes one. Without more flags it only looks, and saves nothing.
 
 ## Usage
 
 ```bash
-ubx scan --stack <stack> [--type <type> --name <name>] [flags]
+ubx scan [flags]
+ubx scan --type <type> --name <name> [--lookup <json>] [flags]
 ubx scan --all --tfstate <path> [flags]
 ubx scan --discover --tag <key=value> [flags]
 ```
 
-## Examples
+## Find out what changed
 
-Scanning everything a stack already tracks:
+In the directory of the stack:
 
 ```bash
-ubx scan --stack payments
+ubx scan
 ```
 
 ```text
-drifted: payments.fake_widget.orders
-    ~ tags.env: "staging" -> "production"
-    attribution: not known (ubx has no audit log to read for this provider)
-    next: ubx scan --stack payments --type fake_widget --name orders --propose adopt  (to keep this. Or --propose revert, to undo it)
+drifted: payments.aws_sqs_queue.orders
+    ~ visibility_timeout: 30 -> 60
+    next: ubx scan --type aws_sqs_queue --name orders --propose adopt  (to keep this. Or
+      --propose revert, to undo it)
 
 1 resource(s) scanned, 1 drifted
 ```
 
 The left value is the ledger's, and the right one is live. A sensitive
-value is shown as `(redacted)`.
+value is shown as `(redacted)`. If ubx can read an audit log, there is also
+a line that says [who did it](/concepts/attribution).
 
-Making plans to settle it, one to keep the change and one to undo it:
+## Settle it
+
+`--propose both` saves two plans, one that keeps the change and one that
+undoes it:
 
 ```bash
-ubx scan --stack payments --propose both
+ubx scan --propose both
 ```
 
 ```text
-Drift found  payments.fake_widget.orders
+Drift found  payments.aws_sqs_queue.orders
 
-  drift_adopt   222655c8179c     record-only · records what is there now
-      ~ 1 attribute(s) changed: tags.env
-      attribution: not known (ubx has no audit log to read for this provider)
-  drift_revert  dd1a2fcd934a     restores the ledger's own recorded state
-      ~ 1 attribute(s) changed: tags.env
+  drift_adopt   b1584a780d07     record-only · records what is there now
+      ~ 1 attribute(s) changed: visibility_timeout
+  drift_revert  afba42610bcc     restores the ledger's own recorded state
+      ~ 1 attribute(s) changed: visibility_timeout
 
-  saved to plan store            next: ubx ship 222655c8179c  (or dd1a2fcd934a)
+  saved to plan store            next: ubx ship b1584a780d07  (or afba42610bcc)
 
 
 1 resource(s) scanned, 1 drifted, 2 proposal(s) saved
 ```
 
-Bulk onboarding from a real state file:
+[Ship](/cli-reference/ship) one of them. A `drift_adopt` only writes to the
+ledger. A `drift_revert` changes the resource.
+
+## Take over a resource
+
+Something is in your cloud, and the ledger doesn't know it. Give it a type
+and a name, and say with `--lookup` how to find it:
 
 ```bash
-ubx scan --all --tfstate ./terraform.tfstate --stack payments --out-dir adopt
+ubx scan --type aws_sqs_queue --name refunds \
+  --lookup '{"queue_url":"https://sqs.eu-central-1.amazonaws.com/481203957716/acme-refunds"}'
 ```
 
-This writes one proposal for each resource. They build on each other, so
-accept them [in the order in which they are printed](/concepts/bulk-onboarding).
+```text
+New resource found  payments.aws_sqs_queue.refunds
 
-Cloud-side discovery, no state file:
+  adoption      a5290b64e318     record-only · adopts into the ledger
+
+  saved to plan store            next: ubx ship a5290b64e318
+```
+
+Ship that, and the stack has the resource. Nothing changes in the cloud.
+
+What identifies a resource depends on its type. A queue has its
+`queue_url`, and something in Kubernetes has its name and its namespace,
+both in `metadata`. If nothing is found with one of ubx's own providers,
+the error names what it looks for:
+
+```text
+scan payments.aws_sqs_queue.refunds: resource unreadable: provider returned no state:
+  aws_sqs_queue is identified by "queue_url" and "aws_region" -- pass --lookup
+  '{"queue_url":"<queue_url>","aws_region":"<aws_region>"}' …
+```
+
+You can leave out `aws_region` if it is the region of the stack. An
+assistant finds all this with the `schema` tool.
+
+## Take over many
+
+Both of these make **one** proposal for everything they find. Both work
+only with [one of Terraform's providers](/providers/terraform) today. With
+one of ubx's own, take resources over one at a time.
+
+From a Terraform state file:
 
 ```bash
-ubx scan --discover --tag team=payments --stack payments
+ubx scan --all --tfstate terraform.tfstate --out adopt.json
 ```
 
-## Flags
+```text
+adopted: legacy.random_pet.web
+adopted: legacy.random_pet.api
+2 adopted, 0 skipped, 0 attribute(s) redacted
+One proposal in adopt.json adopts all of them. next: ubx accept adopt.json
+```
 
-<ResponseField name="--stack" type="string">
-  Stack the resource(s) belong to. Required unless `--all` (defaults to the state file's own basename) or set in `.ubx/config`.
-</ResponseField>
+[Bulk Onboarding](/concepts/bulk-onboarding) has the whole way.
 
-<ResponseField name="--type / --name" type="string">
-  Scan exactly one resource. Omit both to walk every resource the stack's ledger already tracks.
-</ResponseField>
+By tag, in AWS only:
 
-<ResponseField name="--propose" type="string">
-  Save a plan for each resource that drifted: `adopt` has the ledger record what is there, `revert` puts back what the ledger has, and `both` makes the two. Without it, a scan only looks.
-</ResponseField>
+```bash
+ubx scan --discover --tag team=payments --out adopt.json
+```
 
-<ResponseField name="--all">
-  Bulk onboarding: enumerate every resource in `--tfstate`.
-</ResponseField>
+See [Cloud-Side Discovery](/concepts/discovery).
 
-<ResponseField name="--tfstate" type="string">
-  Path to a Terraform state v4 file. Required with `--all`.
-</ResponseField>
-
-<ResponseField name="--discover">
-  Cloud-side discovery via tags, no state file. Requires `--tag`.
-</ResponseField>
-
-<ResponseField name="--tag" type="list(string)">
-  `key=value` filter for `--discover`. Repeatable, same key ORs, different keys AND.
-</ResponseField>
-
-<ResponseField name="--discover-type" type="list(string)">
-  Resource type allowlist for `--discover`. Repeatable.
-</ResponseField>
-
-<ResponseField name="--region" type="string">
-  AWS region to enumerate with `--discover`.
-</ResponseField>
-
-<ResponseField name="--limit" type="number" default="100">
-  Refuse `--discover` without `--yes` past this many resources.
-</ResponseField>
-
-<ResponseField name="--yes">
-  Confirm proceeding past `--discover`'s own limit.
-</ResponseField>
-
-<ResponseField name="--suggest-stacks">
-  With `--discover`, preview a stack grouping without writing anything.
-</ResponseField>
-
-<ResponseField name="--stack-tag" type="string">
-  With `--suggest-stacks`, the tag key to group by.
-</ResponseField>
-
-<ResponseField name="--no-attribution">
-  Don't look in the audit log for who made a change.
-</ResponseField>
-
-<ResponseField name="--lookup" type="string" default="{}">
-  JSON object identifying the resource to the provider, for a
-  single-resource scan. You need it for a resource that the ledger doesn't
-  hold. For one that it holds, ubx uses the lookup that the ledger recorded.
-
-  The attributes vary by resource type, and are frequently not `id`. An
-  `aws_sqs_queue` is identified by its `queue_url`; an
-  `aws_sqs_queue_policy`, right next to it, really is identified by `id`.
-  There is no rule to learn here, so do not guess twice: if the shape is
-  wrong, the error names the attributes that provider expects and gives a
-  runnable `--lookup` to copy.
-
-  ```
-  aws_sqs_queue is identified by "queue_url" -- pass --lookup '{"queue_url":"<queue_url>"}'
-  ```
-
-  ubx can answer this for providers whose schema snapshot publishes an
-  identity map, which is every provider ubx ships its own schemas for. For
-  a Terraform-registry provider there is no such map, and the error falls
-  back to naming what it does know.
-</ResponseField>
-
-<ResponseField name="--source / --provider-version / --provider" type="string">
-  Provider selection, same as `ubx ship`.
-</ResponseField>
-
-<ResponseField name="--provider-config" type="string" default="{}">
-  JSON object configuring the provider.
-</ResponseField>
-
-<ResponseField name="--ledger-dir" type="string" default=".">
-  Root directory containing `ledger/` and `.ubx/` (default `.`).
-</ResponseField>
-
-<ResponseField name="--out / --out-dir" type="string">
-  Write generated proposal(s) to a file or directory too.
-</ResponseField>
-
-<ResponseField name="--json">
-  Emit one JSON document, for a stack or for a single resource. With `--propose`, for a single resource only. See [below](#in-a-script).
-</ResponseField>
-
-<ResponseField name="--full-hashes">
-  Render every hash in full instead of the default 12-character short form.
-</ResponseField>
-
-<ResponseField name="--timeout" type="string" default="60s">
-  Overall timeout for the scan or walk (default `60s`).
-</ResponseField>
-
-## Notes
-
-### One resource
-
-With `--type` and `--name`, it depends on whether the ledger holds the
-resource:
-
-- **It does.** The scan only looks, unless you give `--propose`.
-- **It doesn't.** With a `--lookup` that finds the resource, ubx saves a
-  proposal to adopt it. `--propose` has no effect, because there is nothing
-  recorded that could be put back. Without `--lookup` you get an error, so a
-  mistyped name never makes a plan.
-- **It was destroyed.** The scan looks where the resource was, and says
-  whether something is there.
-
-A proposal from `ubx scan` is shipped with [`ubx ship`](/cli-reference/ship)
-like any other. An adoption and a `drift_adopt` only write to the ledger.
-A `drift_revert` changes the resource.
-
-### In a script
+## In a script
 
 The exit code says what a scan found:
 
@@ -223,7 +140,7 @@ same checkout. With `--json` it prints what the
 [`scan` tool](/cli-reference/mcp#find-and-settle-drift) answers:
 
 ```bash
-ubx scan --stack payments --json
+ubx scan --json --no-attribution
 ```
 
 ```json
@@ -232,19 +149,15 @@ ubx scan --stack payments --json
   "stack": "payments",
   "resources": [
     {
-      "address": "payments.fake_widget.orders",
+      "address": "payments.aws_sqs_queue.orders",
       "status": "drifted",
       "diff": [
         {
-          "path": "tags.env",
-          "before": "staging",
-          "after": "production"
+          "path": "visibility_timeout",
+          "before": 30,
+          "after": 60
         }
-      ],
-      "attribution": {
-        "result": "no_audit_log",
-        "detail": "ubx has no audit log to read for a provider that the stack configures by path, so nothing was looked up. Who made this change is not known, and that says nothing about whether anyone is on record"
-      }
+      ]
     }
   ],
   "summary": {
@@ -258,14 +171,116 @@ ubx scan --stack payments --json
 }
 ```
 
-`status` is `clean`, `drifted`, `not_found`, `unmanaged` or `unreadable`.
-`unmanaged` is something found where a destroyed resource was.
+| `status` | Meaning |
+|---|---|
+| `clean` | It is as the ledger has it. |
+| `drifted` | It is different. |
+| `not_found` | Nothing is there. |
+| `unmanaged` | Something is there where a destroyed resource was. |
+| `unreadable` | It couldn't be read, so nothing is known about it. |
+
+For ubx's own providers, `not_found` can be relied on. One of Terraform's
+can answer in a way that leaves it open whether something is there. Then
+the status is `unreadable`.
 
 **A fresh clone has no `.ubx/salt`**, because it is not in version control.
 Without it ubx can't compare sensitive values, and a scan lists them as
 `not known`. To compare them in a CI job, give the job that file, and treat
 it as a secret. Without the file, `--propose` takes every one of them for
 changed.
+
+## Flags
+
+<ResponseField name="--ledger" type="string">
+  The stack's ledger: a directory, or the address of a remote store. Without it, what `UBX_LEDGER` says, or else the working directory.
+</ResponseField>
+
+<ResponseField name="--type / --name" type="string">
+  Scan one resource. Without both, every resource in the ledger is read.
+</ResponseField>
+
+<ResponseField name="--lookup" type="string" default="{}">
+  JSON that identifies the resource to the provider. You need it for a resource that the ledger doesn't hold. For one that it holds, ubx uses what the ledger recorded.
+</ResponseField>
+
+<ResponseField name="--propose" type="string">
+  Save a plan for each resource that drifted: `adopt` has the ledger record what is there, `revert` puts back what the ledger has, and `both` makes the two.
+</ResponseField>
+
+<ResponseField name="--all">
+  Take over every resource in `--tfstate`.
+</ResponseField>
+
+<ResponseField name="--tfstate" type="string">
+  Path to a Terraform state file, version 4. Required with `--all`.
+</ResponseField>
+
+<ResponseField name="--discover">
+  Find resources by tag, through the tagging API of AWS. Requires `--tag`.
+</ResponseField>
+
+<ResponseField name="--tag" type="list(string)">
+  `key=value` filter for `--discover`. Repeatable. Of two with the same key, one has to match. Different keys all have to.
+</ResponseField>
+
+<ResponseField name="--discover-type" type="list(string)">
+  Only these resource types, for `--discover`. Repeatable.
+</ResponseField>
+
+<ResponseField name="--region" type="string">
+  The AWS region that `--discover` looks in.
+</ResponseField>
+
+<ResponseField name="--limit" type="number" default="100">
+  Refuse `--discover` past this many resources, unless `--yes` is there.
+</ResponseField>
+
+<ResponseField name="--yes">
+  Go on past `--limit`.
+</ResponseField>
+
+<ResponseField name="--suggest-stacks">
+  With `--discover`, only show how the resources could be grouped into stacks.
+</ResponseField>
+
+<ResponseField name="--stack-tag" type="string">
+  With `--suggest-stacks`, the tag to group by. Without it, ubx goes by how the names begin.
+</ResponseField>
+
+<ResponseField name="--no-attribution">
+  Don't look in the audit log for who made a change.
+</ResponseField>
+
+<ResponseField name="--out" type="string">
+  Write the proposal to this file, with `--type` and `--name`, `--all` or `--discover`.
+</ResponseField>
+
+<ResponseField name="--json">
+  Print one JSON document. Not with `--all` or `--discover`, and with `--propose` for a single resource only.
+</ResponseField>
+
+<ResponseField name="--full-hashes">
+  Print every hash in full.
+</ResponseField>
+
+<ResponseField name="--timeout" type="string" default="1m">
+  Time limit for the whole scan.
+</ResponseField>
+
+## Notes
+
+### One resource
+
+With `--type` and `--name`, it depends on whether the ledger holds the
+resource:
+
+- **It does.** The scan only looks, unless you give `--propose`.
+- **It doesn't.** With a `--lookup` that finds it, ubx saves a proposal to
+  take it over. `--propose` has no effect, because nothing is recorded that
+  could be put back. Without `--lookup` you get an error, so a mistyped
+  name never makes a plan.
+- **It was destroyed.** The scan looks where the resource was, and says
+  whether something is there.
 
 ### What `clean` covers
 
@@ -276,38 +291,26 @@ return can come back just as ubx sent it, and a change to it is not seen.
 
 ### After a change of the provider version
 
-A resource is read with the version of its provider that your config pins
-now. If the ledger recorded another one, the scan says so under what it
-found:
-
-```text
-drifted: payments.fake_widget.orders
-    ~ tags.env: "staging" -> "production"
-    read through version 1.5.0 of the provider. The ledger recorded 1.4.0, and the difference can come from that
-```
-
-Then look at the difference before you settle it. Perhaps nobody changed
-anything, and the new version only returns it in another way.
+A resource is read with the version of its provider that the stack's
+settings name now. If the ledger recorded another one and something
+differs, the scan says so, because the difference can come from that. Look
+at it before you settle it. Perhaps nobody changed anything, and the new
+version only returns it in another way.
 
 ### `.ubx/sensitive.json`
 
-A ledger from an older ubx can hold a password as it was typed. When a
-scan finds one, it writes the name of the attribute to
-`.ubx/sensitive.json`, and every command hides the value from then on.
-**Commit that file, and change the password.** See
-[Secrets](/concepts/secrets#a-ledger-from-an-older-ubx).
+If the files of the ledger hold the value of a sensitive attribute in
+clear, a scan writes the name of that attribute to `.ubx/sensitive.json`,
+and every command hides the value from then on. **Commit that file, and
+change the password.**
 
 ### With an assistant
 
 The `scan` tool of [`ubx mcp`](/cli-reference/mcp#find-and-settle-drift)
-finds drift too, and `plan` with `reconcile` settles it. Only you can take
-over a resource that the ledger has never seen, with `--lookup` on this
-page.
+finds drift too, and `plan` with `reconcile` settles it.
 
 ## See also
 
 - [Drift, Adoption & Revert](/concepts/drift)
 - [Bulk Onboarding from Terraform State](/concepts/bulk-onboarding)
-- [Cloud-Side Discovery](/concepts/discovery)
-- [Discovery Tiers](/concepts/discovery-tiers)
 - [Reading the Ledger](/concepts/audit-surface)

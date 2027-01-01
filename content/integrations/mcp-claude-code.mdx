@@ -6,12 +6,12 @@ order: 2
 ---
 
 New to ubx? [Your first approved change](/integrations/mcp) sets up Claude
-Code with a practice stack. This page has the options.
+Code with a new stack. This page has the options.
 
 ## Configure
 
-Run this in the directory where you will start `claude`, with the root of
-your own stack:
+Run this in the directory where you will start `claude`, with the directory
+of your own stack. For a new stack, that is an empty one:
 
 ```bash
 claude mcp add ubx -- ubx mcp --serve ~/stacks/payments
@@ -43,8 +43,8 @@ claude mcp add --scope project ubx -- ubx mcp
 ```
 
 Without `--serve`, ubx serves the stack in the directory where `claude`
-was started, and exits if that is not the root of a stack. That suits a
-repository that is one stack. Everyone who pulls the file has to approve
+was started, and exits if none is there. That suits a repository that is
+one stack. Everyone who pulls the file has to approve
 the server once, the next time they run `claude` there.
 
 ## Verify

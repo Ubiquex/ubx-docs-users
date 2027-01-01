@@ -1,0 +1,40 @@
+---
+title: "Cloudflare"
+description: "Settings and login of ubiquex/cloudflare."
+order: 7
+---
+
+```bash
+ubx init --name dns --provider ubiquex/cloudflare \
+  --set account_id=0123456789abcdef0123456789abcdef
+```
+
+## Settings
+
+| Setting | Needed | What it is |
+|---|---|---|
+| `account_id` | yes | The account where new resources are made, 32 digits and letters. It is in the address of the dashboard: `dash.cloudflare.com/<account_id>`. |
+
+One resource can be in another account. It has the attribute `account_id`
+for that, unless it belongs to a zone. Then it names the zone.
+
+## Login
+
+ubx reads one variable, `CLOUDFLARE_API_TOKEN`. You make a token in the
+dashboard, under My Profile, API Tokens. Give it only the rights that the
+stack needs.
+
+If it isn't set, a call says so:
+
+```text
+no login for Cloudflare: CLOUDFLARE_API_TOKEN isn't set. Set CLOUDFLARE_API_TOKEN. The
+  Cloudflare dashboard makes one under My Profile, API Tokens
+```
+
+The older global API key with an email address doesn't work.
+
+## Names of types
+
+A type is named after the thing: `cloudflare_zone`,
+`cloudflare_dns_record`. An assistant finds the others with the `schema`
+tool.

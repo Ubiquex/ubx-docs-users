@@ -17,6 +17,9 @@ knows. The tool only remembers what your infrastructure looks like
 
 ## How it works
 
+A stack has one ledger, and a ledger has one stack. Its first entry is the
+stack's [settings](/concepts/stack-settings).
+
 In ubx, every real change you make gets written down as a **proposal**,
 a permanent record answering three questions: what changed, why, and how
 it was approved. Somebody looked at the change, and typed `yes` or pressed
@@ -83,32 +86,33 @@ the only thing ubx actually stores.
 
 ## What this actually looks like
 
-Say two changes were made to the same resource.
-Ask your assistant what happened to it, and its `why` tool reads both,
-newest first:
+Say somebody made a queue longer by hand, and you kept that. Ask your
+assistant what happened to the queue, and its `why` tool lists it, newest
+first. Two of the entries:
 
 ```json
 "records": [
   {
-    "proposal": "1dc12a6e960348821e9fa4b36503e3209ab81c7b8a6d58fb8e0b52c46e9839a8",
-    "summary": "Move orders to production",
-    "accepted_at": "2026-12-28T18:15:38Z",
+    "proposal": "f6e2980e430cdad9daf040abcfdf7c145a977f9ae66f5e28c9f0eed7db4ba7f0",
+    "summary": "Keep the longer timeout",
+    "accepted_at": "2027-01-01T13:10:44Z",
     "changes": [
       {
-        "address": "payments.fake_widget.orders",
+        "address": "shop.aws_sqs_queue.orders",
         "op": "modify",
-        "outcome": "applied",
+        "outcome": "recorded",
         "attributes": [
-          { "path": "tags.env", "before": "staging", "after": "production" }
+          { "path": "visibility_timeout", "before": 30, "after": 90 }
         ]
       }
     ],
     …
   },
+  …
   {
-    "proposal": "ed9e8ec23e46f00d77239d4948f72ec1e034d02c07ae063338ae87641af22f47",
-    "summary": "Create the orders widget",
-    "accepted_at": "2026-12-28T18:15:36Z",
+    "proposal": "c3d3f94e8e9f7a67114089b2b48019945de999bd8e6d70865afb01940a5235f2",
+    "summary": "Create the orders queue",
+    "accepted_at": "2027-01-01T13:10:24Z",
     …
   }
 ]

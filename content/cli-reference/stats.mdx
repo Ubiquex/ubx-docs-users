@@ -1,12 +1,10 @@
 ---
 title: "ubx stats"
-description: "Decision-flow metrics, computed entirely from the ledger itself."
+description: "Count what is in a ledger: proposals, approvals, and how drift was settled."
 ---
 
-Numbers about how your team uses proposals, computed from your own
-ledger. What fraction of drift gets resolved through the real, reviewed
-flow instead of quietly ignored, how long decisions actually take, how
-much of your drift carries real attribution.
+`ubx stats` counts what is in the ledger of a stack. It reads only the
+ledger, and asks no cloud.
 
 ## Usage
 
@@ -14,67 +12,58 @@ much of your drift carries real attribution.
 ubx stats [flags]
 ```
 
-## Examples
+## Example
 
 ```bash
 ubx stats
 ```
 
 ```text
-ubx stats: 94 proposal(s) total
+ubx stats: 5 proposal(s) total
 
 By kind:
-  adoption: 12
-  change: 68
-  drift_adopt: 10
-  drift_revert: 4
+  change: 3
+  drift_revert: 1
+  settings: 1
 
 Acceptance method:
-  local: 90 (96%)
-  pr_merge (removed method): 4 (4%)
+  local: 5 (100%)
 
-Drift resolution: 80% (8 of 10 surfaced drift(s) resolved -- 4 adopted/superseded, 4 reverted, 2 still open)
+Drift resolution: 100% (1 of 1 surfaced drift(s) resolved -- 0 adopted/superseded, 1 reverted, 0 still open)
   (measures drift THIS LEDGER has a record of -- a drift never scanned,
   or scanned and never accepted, leaves no trace for an offline fold to find)
 
-Attribution coverage: 80% (8 of 10 drift_adopt proposal(s) carry a real actor)
+Attribution coverage: no drift_adopt proposals in this window
 
-Mean time-to-decision: 4m12s (14 sample(s))
-
-Drift by stack:
-  payments: 14
+Mean time-to-decision: 9s (1 sample(s))
 ```
+
+- **Acceptance method** is how a change was approved: `local` in a
+  terminal, `loopback` on the approval page.
+- **Drift resolution** counts the drift that somebody settled. A change
+  that you kept counts as open until the resource drifts again or somebody
+  undoes the change.
+- **Attribution coverage** is how often the ledger knows
+  [who made a change](/concepts/attribution) that you kept.
+
+Drift that nobody scanned for, or that nobody settled, is not in the
+ledger. So it is not in these numbers.
 
 ## Flags
 
-<ResponseField name="--ledger-dir" type="string" default=".">
-  Root directory containing `ledger/` and `.ubx/` (default `.`).
-</ResponseField>
-
-<ResponseField name="--stack" type="string">
-  Restrict the report to one stack. Required for a remote ledger store.
+<ResponseField name="--ledger" type="string">
+  The stack's ledger: a directory, or the address of a remote store. Without it, what `UBX_LEDGER` says, or else the working directory.
 </ResponseField>
 
 <ResponseField name="--since / --until" type="string">
-  RFC3339 timestamps, restricting the window of proposals counted.
+  Count only what was approved in this time. Times look like `2027-01-01T00:00:00Z`.
 </ResponseField>
 
 <ResponseField name="--json">
-  Emit one JSON document instead of human text.
+  Print one JSON document.
 </ResponseField>
-
-## Notes
-
-A change that you kept counts as open until the resource drifts again or
-somebody undoes the change.
-
-Every metric is named honestly for what it can and can't measure. Drift
-resolution only ever counts drift *this ledger has a record of*, a drift
-that was never scanned in the first place leaves nothing for an offline
-fold to find. This report never claims more certainty than the ledger
-itself actually contains.
 
 ## See also
 
 - [Reading the Ledger](/concepts/audit-surface)
-- [FoldState](/concepts/foldstate)
+- [`ubx verify`](/cli-reference/verify)

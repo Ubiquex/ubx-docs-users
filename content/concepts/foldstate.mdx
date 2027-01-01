@@ -22,19 +22,20 @@ An assistant gets it from its `state` tool:
 {
   "resources": [
     {
-      "address": { "stack": "payments", "type": "fake_widget", "name": "orders" },
+      "address": { "stack": "shop", "type": "aws_sqs_queue", "name": "orders" },
       "kind": "change",
-      "proposal_id": "1dc12a6e960348821e9fa4b36503e3209ab81c7b8a6d58fb8e0b52c46e9839a8",
-      "accepted_at": "2026-12-28T18:15:38Z"
-    }
+      "proposal_id": "596658a16e0bf576f8d8ff023742567f8f9690c85a47b2aedb4ff0220c1aeaa0",
+      "accepted_at": "2027-01-01T13:11:03Z"
+    },
+    …
   ],
-  "summary": { "total": 1, "proposals_total": 2, … }
+  "summary": { "total": 2, "proposals_total": 7, … }
 }
 ```
 
-Two proposals went into that one resource. After it is destroyed the
-answer is an empty list, and `proposals_total` is 3: the history stays in
-the ledger.
+Seven proposals went into these two resources and the stack's settings.
+After a resource is destroyed it is not in the answer any more, and
+`proposals_total` is one higher: the history stays in the ledger.
 
 ## Why storing current state separately doesn't work
 

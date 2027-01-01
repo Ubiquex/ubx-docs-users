@@ -20,8 +20,9 @@ itself, with a line like this in its settings:
 }
 ```
 
-`--serve` names the directory of a stack. The assistant sees the stacks
-you name there and no others.
+`--serve` names the directory of a stack. It can be empty, for a stack that
+doesn't exist yet. The assistant sees the stacks you name there and no
+others.
 
 It gets eight tools. Six of them only read. `plan` proposes a change, and
 `apply` applies one that you approved. **No tool approves.**
@@ -48,6 +49,9 @@ step. [`ubx mcp`](/cli-reference/mcp) has every tool.
 
 ## What an assistant can propose
 
+- **The settings of a stack**: what it is called, its providers, and the
+  region or account they work in. That is how a
+  [new stack begins](/cli-reference/mcp#start-a-stack).
 - **A change it writes out**: create, modify or destroy resources.
 - **A restore**: take the stack back to what it was at an earlier
   proposal.
@@ -55,8 +59,8 @@ step. [`ubx mcp`](/cli-reference/mcp) has every tool.
   resource outside ubx. Either the ledger records what is there now, or an
   apply puts back what was recorded.
 
-It can't propose a password. It names a [secret](/concepts/secrets) that
-you declared, and never sees the value.
+It uses the name of a [secret](/concepts/secrets) in place of a password,
+and never sees the value.
 
 ## Why there is no approve tool
 

@@ -1,43 +1,49 @@
 ---
-title: "Drift and Activity Log attribution"
-description: "Real attribution via Azure's own Activity Log backend."
+title: "Who changed an Azure resource"
+description: "ubx reads it from the Activity Log."
 ---
 
-Azure has its own real, distinct attribution backend, Activity Log.
-This tutorial finds a real drift and reads the real actor behind it.
+Azure writes down who changed a resource, in the Activity Log. ubx reads it
+with the login that it has anyway.
+
+This uses the stack from [the first page](/tutorial/azure/first-resource).
 
 ## Change something by hand
 
 ```bash
-az storage queue metadata update --name pipeline-events \
-  --account-name acmepayments --metadata team=payments
+az storage account update --name acmepayments --resource-group payments-rg \
+  --min-tls-version TLS1_2
 ```
 
-## Find it
+## Find it and keep it
 
 ```bash
-ubx scan --stack payments --propose both
+ubx scan --propose both
 ```
 
-```bash
-Drift found  payments.azurerm_storage_queue.pipeline-events
+ubx shows what differs, and saves two plans, one to keep the change and one
+to undo it. Ship the one that keeps it, the `drift_adopt`:
 
-  drift_adopt   ...    record-only · records what is there now
-      ~ 1 attribute(s) changed: metadata
+```bash
+ubx ship <hash>
 ```
 
-## See the real Azure attribution
+The log takes a few minutes until it has the event. If the scan says that
+nobody was found yet, scan again later.
+
+## See who it was
+
+Ask your assistant who changed the account, or read it in the file:
 
 ```bash
-ubx ship <adopt-hash>
-jq .intent.sources ledger/proposals/<adopt-hash>*.prop.json
+jq .intent.sources ledger/proposals/<hash>*.prop.json
 ```
 
 ```json
 [
   {
     "kind": "azure_activity_log",
-    "event_name": "Microsoft.Storage/storageAccounts/queueServices/write",
+    "event_name": "Microsoft.Storage/storageAccounts/write",
     "event_time": "2026-08-04T18:02:11Z",
     "actor_arn": "platform-admin@acme.onmicrosoft.com",
     …
@@ -45,21 +51,8 @@ jq .intent.sources ledger/proposals/<adopt-hash>*.prop.json
 ]
 ```
 
-An assistant with [the ubx tools](/integrations/mcp) gets the same from its
-`why` tool.
-
-Azure's own real identity string and its own real operation name,
-structured differently from AWS or GCP, carrying the same real
-guarantee.
-
-## What you just did
-
-You saw Azure's own real attribution backend work end to end, the
-third genuinely distinct identity model this series has shown you,
-each honest in its own way.
-
 ## Next
 
-<Card title="Auditing across a real stack" icon="chart-line" href="/tutorial/azure/audit">
-  Real metrics against everything you've shipped in Azure.
+<Card title="Auditing a stack" icon="chart-line" href="/tutorial/azure/audit">
+  Count what happened, and check the ledger.
 </Card>

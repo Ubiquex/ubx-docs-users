@@ -1,22 +1,18 @@
 ---
 title: "Azure"
-description: "The same patterns against real Azure infrastructure."
+description: "A storage account with a queue, who changed it, and how to check the ledger."
 ---
 
-<Note>
-Azure has a real, tested conformance pass and a real Activity Log
-attribution backend. The commands below follow the exact same shape
-proven live against AWS, adapted to Azure's own real resource types.
-</Note>
+Three tutorials with ubx's own [Azure provider](/providers/azure).
 
-<Card title="1. Your first Azure resource" icon="cloud" href="/tutorial/azure/first-resource">
-  Ship a real Storage Queue.
+<Card title="1. Your first Azure resources" icon="cloud" href="/tutorial/azure/first-resource">
+  A storage account, and a queue in it.
 </Card>
 
-<Card title="2. Drift and Activity Log attribution" icon="arrows-rotate" href="/tutorial/azure/attribution">
-  Real attribution via Azure's own Activity Log backend.
+<Card title="2. Who changed an Azure resource" icon="arrows-rotate" href="/tutorial/azure/attribution">
+  Read it from the Activity Log.
 </Card>
 
-<Card title="3. Auditing across a real stack" icon="chart-line" href="/tutorial/azure/audit">
-  Metrics, and who set a value, for everything you've shipped here.
+<Card title="3. Auditing a stack" icon="chart-line" href="/tutorial/azure/audit">
+  Count what happened, and check the ledger.
 </Card>

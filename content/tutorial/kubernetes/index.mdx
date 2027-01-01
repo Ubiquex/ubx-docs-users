@@ -1,23 +1,20 @@
 ---
 title: "Kubernetes"
-description: "Real cluster resources, real Helm releases, real audit-log attribution."
+description: "A deployment, a Helm release, and who changed something in the cluster."
 ---
 
-<Note>
-Kubernetes support includes a real, tested identity model and an EKS
-control-plane audit-log attribution backend. The commands below follow
-the exact same shape proven live against AWS, adapted to Kubernetes'
-own real resource types.
-</Note>
+Three tutorials. They use ubx's own
+[Kubernetes provider](/providers/kubernetes), and for Helm one of
+Terraform's.
 
-<Card title="1. Your first cluster resource" icon="cube" href="/tutorial/kubernetes/first-resource">
-  Ship a real Kubernetes secret.
+<Card title="1. Your first Kubernetes resources" icon="cube" href="/tutorial/kubernetes/first-resource">
+  A deployment, and the config map that it reads.
 </Card>
 
-<Card title="2. A real Helm release" icon="helmet-safety" href="/tutorial/kubernetes/helm-release">
-  Ship a real helm_release, ubx's own multi-provider stack in action.
+<Card title="2. A Helm release" icon="helmet-safety" href="/tutorial/kubernetes/helm-release">
+  Install a chart, with one of Terraform's providers.
 </Card>
 
-<Card title="3. EKS audit-log attribution" icon="arrows-rotate" href="/tutorial/kubernetes/attribution">
-  Real attribution from real EKS control-plane audit logs.
+<Card title="3. Who changed a Kubernetes resource" icon="arrows-rotate" href="/tutorial/kubernetes/attribution">
+  On EKS, read it from the audit log.
 </Card>

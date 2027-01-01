@@ -1,30 +1,40 @@
 ---
-title: "Provider Acquisition"
-description: "Where provider binaries come from, what is checked, and which version a plan is held to."
+title: "Where Providers Come From"
+description: "What ubx downloads, what it checks, and which version a plan is held to."
 ---
 
-ubx talks to a cloud through a provider, a program that speaks that
-cloud's protocol. Your config pins the version, and ubx downloads it when
-it first needs it:
+A provider is a program that talks to a cloud. Which ones a stack has is in
+its [settings](/concepts/stack-settings), each with an exact version. ubx
+downloads a provider when it first needs it, and keeps it on your machine
+for every stack.
 
-```
-# .ubx/config.hcl
-thirdparty_providers = {
-  "hashicorp/aws" = "6.54.0"
-}
-```
+## Two kinds
 
-A pinned version always resolves to exactly that version. It is kept in a
-cache on your machine, and every stack there uses the same copy.
+**[ubx's own](/providers)**, such as `ubiquex/aws`, have two parts. One is a
+schema. It says which types there are, which settings the provider takes,
+where it sends requests and which variables it gets. Its version is the one
+in your settings. The other is a program that reads the schema. All eight
+use the same one.
+
+**[Terraform's](/providers/terraform)**, such as `hashicorp/helm`, are one
+program each. Somebody else wrote it.
+
+## Before and after you approve
+
+No program of somebody else's is downloaded or started before a person
+approved the settings that name it.
+
+For one of ubx's own, ubx downloads the schema before that and starts its
+own program on it, to check the settings. That program gets no login then.
+
+The page on which you approve lists the programs, where they send
+requests, and the variables they get.
 
 ## What is checked
 
-A provider runs with your credentials, so ubx checks a download before it
-starts it for the first time:
-
-- **One of Terraform's providers.** The checksum file has to carry a valid
-  signature by the key that the registry names, and the download has to
-  match its checksum.
+- **One of Terraform's.** The checksum file has to carry a valid signature
+  by the key that the registry names, and the download has to match its
+  checksum.
 - **One of ubx's own.** The download has to match the checksum file of the
   same release. That finds a damaged download. It doesn't prove who
   published the release.
@@ -35,40 +45,33 @@ one only to a directory that you filled yourself.
 
 ## A plan is held to its version
 
-A plan records the provider of each resource that it changes, with the
-version that your config pins. The approval page shows both. If the config
-pins another version when the change is approved on the command line or
-applied, ubx refuses before it starts a provider:
+A plan records the version and the settings of each provider that it uses.
+If the stack's settings say something else when the change is to be applied,
+ubx refuses:
 
 ```text
-the stack pins another version of a provider than this proposal was made with: provider "aws"
-  is pinned to ubiquex/aws 4.1.0 now, and was pinned to ubiquex/aws 4.0.0 then. Plan the
-  change again and have that approved, or pin ubiquex/aws 4.0.0 again
+ship: nothing was applied: the stack pins another version of a provider than this proposal was
+  made with: provider "acme/vault" is pinned to 1.1.0 now, and was pinned to 1.0.0 then. Plan
+  the change again and have that approved, or pin 1.0.0 again
 ```
 
-`ubx accept`, `ubx ship` and the `apply` tool all do this. A plan from an
-older ubx can have an empty version. That means that it was not recorded,
-and the change is applied with the version that you pin now.
+The same goes for a setting such as the region. Otherwise you could approve
+a queue in Frankfurt and get one in Ireland.
 
-`ubx mcp` reads the config when it starts. Restart it after you change a
-version.
+## Another version
 
-## ubx's own providers
+Ask your assistant to
+[change the settings](/concepts/stack-settings#change-the-settings), and
+approve that. It counts from the next call on, and you don't have to
+restart anything. [`ubx providers check`](/cli-reference/providers) tells
+you about newer versions of Terraform's providers.
 
-For a provider under `providers`, there are two versions, and only one of
-them is yours to pin.
+## The program behind ubx's own
 
-**The schema snapshot is yours.** `version = "4.0.0"` is the version of the
-snapshot. It says which resource types there are and what they take. This
-is the version that a plan records.
-
-**The program that reads it is not.** It is called `ubx-provider-dynamic`.
-Each snapshot names the build that made it, and ubx runs the newest release
-with the same major version. So a fix in the program reaches you without a
-new snapshot. A plan doesn't name the version of the program, and ubx
-doesn't refuse a change because of it.
-
-The record of the apply says which one ran:
+It is called `ubx-provider-dynamic`. Each schema names the build that it was
+made with, and ubx runs the newest release with the same major version. So
+a fix in the program reaches you without a new schema. A plan doesn't name
+its version. The record of the apply does:
 
 ```bash
 jq .provider_programs ledger/applies/*.apply.json
@@ -78,22 +81,18 @@ jq .provider_programs ledger/applies/*.apply.json
 {
   "aws": {
     "program": "ubx-provider-dynamic",
-    "version": "1.3.0"
+    "version": "1.5.0"
   }
 }
 ```
 
-If it came from a mirror or was built from a local checkout, `note` says
-so. Set `UBX_PROVIDER_DYNAMIC_EXACT=1` to run exactly the build that the
-snapshot names.
+Set `UBX_PROVIDER_DYNAMIC_EXACT=1` to run exactly the build that the schema
+names.
 
 ## Which version was used
 
-- The `state` tool gives the provider and version that the ledger recorded
-  with the last change approved for a resource. For one of ubx's own, the
-  source is the name in your config, and `schema` is where the snapshot
-  comes from. Your config can pin another version by now.
-- A scan reads with the version that you pin now. If the ledger recorded
-  another one, the scan says so, because
-  [the difference can come from that](/cli-reference/scan#after-a-change-of-the-provider-version).
-- The rest is in [the files of the ledger](/concepts/audit-surface#without-an-assistant).
+The `state` tool of an assistant has the provider and version that the
+ledger recorded with the last change of a resource. A scan reads with the
+version that the settings name now. If that is another one, and something
+differs, the scan says so, because
+[the difference can come from that](/cli-reference/scan#after-a-change-of-the-provider-version).

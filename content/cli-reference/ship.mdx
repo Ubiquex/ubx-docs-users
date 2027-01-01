@@ -14,7 +14,7 @@ ubx ship [hash] [flags]
 ```
 
 `hash` is the ID that `ubx plan` printed, or the start of it. Without one,
-ubx takes the latest plan of the current stack, and shows which one that
+ubx takes the latest plan of the stack, and shows which one that
 is before you confirm it. With `--yes` nobody is asked, so there you have to
 give the hash.
 
@@ -26,29 +26,31 @@ give the hash.
 ## Examples
 
 ```bash
-ubx ship 2fadcf00622d
+ubx ship 637c30b1c96a
 ```
 
 ```text
-Ship  payments · 0s old · +2 create(s) ~0 change(s) -0 terminate(s)
-accepted 2fadcf00622d… (stack payments) via local plan
-  ✓ payments.fake_widget.orders  : shipped                                            0:00
+Ship  payments · 45s old · +1 create(s) ~0 change(s) -0 terminate(s)
 
-  ✓ payments.fake_widget.consumer: shipped                                            0:00
+Ship this to payments? Only 'yes' accepted: yes
+accepted 637c30b1c96a… (stack payments) via local plan
+  ✓ payments.aws_sqs_queue.orders: shipped                                            0:05
 
-2 resource(s), 2 shipped, 0 failed, 0 still unknown -- outcome: shipped · total 0:00
+1 resource(s), 1 shipped, 0 failed, 0 still unknown -- outcome: shipped · total 0:06
 ```
 
 A destroy needs a second yes:
 
 ```bash
-ubx ship f92fcb12e3fe --confirm-destroys
+ubx ship bec5b8c4203a --confirm-destroys
 ```
 
 ```text
-  ✓ payments.fake_widget.consumer: shipped · confirmed by reconciliation              0:00
+  ✓ payments.aws_sqs_queue.orders      : shipped · confirmed by reconciliation              0:05
 
-1 resource(s), 1 shipped, 0 failed, 0 still unknown -- outcome: shipped · total 0:00
+  ✓ payments.aws_sqs_queue.dead-letters: shipped · confirmed by reconciliation              0:05
+
+2 resource(s), 2 shipped, 0 failed, 0 still unknown -- outcome: shipped · total 0:10
 ```
 
 ## Flags
@@ -73,28 +75,8 @@ ubx ship f92fcb12e3fe --confirm-destroys
   Render every hash in full instead of the default 12-character short form.
 </ResponseField>
 
-<ResponseField name="--ledger-dir" type="string" default=".">
-  Root directory containing `ledger/` and `.ubx/` (default `.`).
-</ResponseField>
-
-<ResponseField name="--stack" type="string">
-  Which stack's ledger to open. Required only when `.ubx/config`'s ledger store is remote, a bare proposal ID carries no stack of its own.
-</ResponseField>
-
-<ResponseField name="--source" type="string">
-  Provider source address (e.g. `hashicorp/aws`). Mutually exclusive with `--provider`, requires `--provider-version`.
-</ResponseField>
-
-<ResponseField name="--provider-version" type="string">
-  Explicit provider version to acquire. Required with `--source`.
-</ResponseField>
-
-<ResponseField name="--provider" type="string">
-  Path to a provider binary directly. Mutually exclusive with `--source`.
-</ResponseField>
-
-<ResponseField name="--provider-config" type="string" default="{}">
-  JSON object configuring the provider, e.g. `{"region":"us-east-1"}` (default `{}`).
+<ResponseField name="--ledger" type="string">
+  The stack's ledger: a directory, or the address of a remote store. Without it, what `UBX_LEDGER` says, or else the working directory.
 </ResponseField>
 
 <ResponseField name="--timeout" type="string">
@@ -108,14 +90,14 @@ take most of an hour. ubx gives up on one resource after 3 hours, and its
 result is then unknown. Before a change is sent, each resource has 5
 minutes for starting the provider, reading and planning.
 
-There is no limit for the whole run. **If you used to rely on one in CI,
-set it yourself.** `--timeout` is the gentle way. After that time ubx
+There is no limit for the whole run. In CI, set one yourself. `--timeout`
+is the gentle way. After that time ubx
 starts nothing new, and finishes what it has begun:
 
 ```text
-  ✓ payments.fake_widget.t1: shipped                                            0:10
+  ✓ payments.aws_sqs_queue.dead-letters: shipped                                            0:05
 
-  ! payments.fake_widget.t2: not started: the time for this apply ran out, and this
+  ! payments.aws_sqs_queue.orders      : not started: the time for this apply ran out, and this
     attempt had not asked the provider to change this resource. Apply the change again to
     go on with it
 ```
@@ -133,10 +115,10 @@ make sure yourself that only one runs.
 
 ## Before anything is changed
 
-- The config has to pin the same version of each provider as when the
-  change was planned. If not, nothing is approved or applied, and no
-  provider is started. Plan again, or
-  [pin the old version again](/concepts/provider-acquisition#a-plan-is-held-to-its-version).
+- The stack's settings have to name the same version of each provider, with
+  the same settings, as when the change was planned. If not, nothing is
+  applied. Plan again, or
+  [set it back](/concepts/provider-acquisition#a-plan-is-held-to-its-version).
 - Every resource that is to be destroyed is read first. If one is not what
   you approved, [nothing is applied](/concepts/destroys#when-ubx-refuses).
 - A resource that is to be modified is read right before. If it changed
@@ -153,9 +135,9 @@ doesn't create it again by itself. In a terminal it asks you. Without one
 it refuses:
 
 ```text
-ship: nothing was applied: an earlier attempt asked for payments.fake_widget.orders to be
+ship: nothing was applied: an earlier attempt asked for payments.aws_sqs_queue.orders to be
   created, and nobody knows whether that went through. Look at the provider. If it is not
-  there, pass --confirm-create-again payments.fake_widget.orders. If it is there, adopt it
+  there, pass --confirm-create-again payments.aws_sqs_queue.orders. If it is there, adopt it
   with `ubx scan --lookup` and `ubx accept`, and plan whatever else this change did not
   apply again
 ```
@@ -163,6 +145,17 @@ ship: nothing was applied: an earlier attempt asked for payments.fake_widget.ord
 Look at the provider first.
 [A create with an unknown result](/concepts/executor#a-create-with-an-unknown-result)
 has the steps for both cases.
+
+## With a ledger in a remote store
+
+A remote store keeps no plans. So write the plan to a file, approve it, and
+then ship it by its hash:
+
+```bash
+ubx plan queue.json --out plan.json
+ubx accept plan.json
+ubx ship <hash>
+```
 
 ## Notes
 

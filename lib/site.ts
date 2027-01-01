@@ -52,14 +52,14 @@ export const SECTIONS: Section[] = [
     slug: "concepts",
     label: "Concepts",
     description:
-      "How ubx models infrastructure: the proposal ledger, resolution, drift, and what each record actually guarantees.",
+      "How ubx works: the ledger, plans and approvals, drift, and the settings of a stack.",
     ready: true,
   },
   {
     slug: "tutorial",
     label: "Tutorial",
     description:
-      "End-to-end walkthroughs against real providers, from a first resource to promotion across environments.",
+      "Step by step, from a first queue to taking a change from dev to prod.",
     ready: true,
   },
   {
@@ -67,6 +67,13 @@ export const SECTIONS: Section[] = [
     label: "CLI reference",
     description:
       "Every ubx command, flag and exit condition. Always describes the latest release rather than being versioned.",
+    ready: true,
+  },
+  {
+    slug: "providers",
+    label: "ubx's own providers",
+    description:
+      "The eight clouds and services that ubx brings a provider for: settings, an example to begin with, and where the login comes from.",
     ready: true,
   },
   {

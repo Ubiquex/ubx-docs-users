@@ -1,67 +1,66 @@
 ---
 title: "Causing and finding drift"
-description: "Change something by hand, then find it with a real scan."
+description: "Change something by hand, and let ubx find it."
 ---
 
-Uses the `pipeline-events` queue from the Basic tutorials. If you don't
-have it anymore, ship it again from any Basic track first.
+This uses the stack `payments` with the queue `acme-orders`, from
+[your first program](/tutorial/sdk/first-program) or from
+[the AWS tutorial](/tutorial/aws/first-resource).
 
 ## Change something by hand
 
-Outside of ubx entirely, change the queue's retention directly:
+Use the AWS command line, and not ubx:
 
 ```bash
-aws sqs set-queue-attributes \
-  --queue-url $(aws sqs get-queue-url --queue-name pipeline-events --query QueueUrl --output text) \
-  --attributes MessageRetentionPeriod=345600
+aws sqs set-queue-attributes --region eu-central-1 \
+  --queue-url $(aws sqs get-queue-url --region eu-central-1 --queue-name acme-orders --query QueueUrl --output text) \
+  --attributes VisibilityTimeout=60
 ```
-
-Nothing in the ledger knows this happened yet.
 
 ## Find it
 
-If your assistant has [the ubx tools](/integrations/mcp), ask it whether
-somebody changed something in `payments`. It scans the stack and tells you
-both values, the ledger's and the live one. It can also
-[settle it for you](/concepts/drift#with-an-assistant). The rest of this
-page does it by hand.
-
 ```bash
-ubx scan --stack payments
-```
-
-This only looks. It shows `message_retention_seconds` with the ledger's
-value and the live one, and saves nothing.
-
-## Make the proposals
-
-```bash
-ubx scan --stack payments --propose both
+ubx scan
 ```
 
 ```text
-Drift found  payments.aws_sqs_queue.pipeline-events
+drifted: payments.aws_sqs_queue.orders
+    ~ visibility_timeout: 30 -> 60
+    next: ubx scan --type aws_sqs_queue --name orders --propose adopt  (to keep this. Or
+      --propose revert, to undo it)
 
-  drift_adopt   8224643bbbc5     record-only · records what is there now
-      ~ 1 attribute(s) changed: message_retention_seconds
-  drift_revert  c53c22fa7e10     restores the ledger's own recorded state
-      ~ 1 attribute(s) changed: message_retention_seconds
-
-  saved to plan store            next: ubx ship 8224643bbbc5  (or c53c22fa7e10)
+1 resource(s) scanned, 1 drifted
 ```
 
-The ledger still has the old value, and the queue has another. That is
-drift. Two proposals for it, side by side. Nothing decided anything for
-you.
+The ledger has 30, and the queue has 60. This only looked, and saved
+nothing.
 
-## What you just did
+If your assistant has [the ubx tools](/integrations/mcp), you can ask it
+whether somebody changed something in `payments`. It can also
+[settle it for you](/concepts/drift#with-an-assistant). The rest of this
+page does it by hand.
 
-You caused a real, honest gap between the ledger and reality, found it
-with a real scan, and got two proposals, one for each
-way to settle it. Neither is approved yet.
+## Make the plans
+
+```bash
+ubx scan --propose both
+```
+
+```text
+Drift found  payments.aws_sqs_queue.orders
+
+  drift_adopt   b1584a780d07     record-only · records what is there now
+      ~ 1 attribute(s) changed: visibility_timeout
+  drift_revert  afba42610bcc     restores the ledger's own recorded state
+      ~ 1 attribute(s) changed: visibility_timeout
+
+  saved to plan store            next: ubx ship b1584a780d07  (or afba42610bcc)
+```
+
+One plan keeps the change, and the other undoes it. Neither is approved.
 
 ## Next
 
 <Card title="Adopt or revert" icon="code-branch" href="/tutorial/drift/adopt-or-revert">
-  Choose between the two proposals you just generated.
+  Choose one of the two.
 </Card>
