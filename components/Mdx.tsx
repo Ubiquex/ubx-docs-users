@@ -1,4 +1,5 @@
 import { MDXRemote } from "next-mdx-remote/rsc";
+import remarkGfm from "remark-gfm";
 import Link from "next/link";
 import { CodeBlock } from "@ubx/docs-ui";
 import * as mintlify from "./mintlify";
@@ -108,5 +109,15 @@ const components = {
 };
 
 export function Mdx({ source }: { source: string }) {
-  return <MDXRemote source={source} components={components} />;
+  // MDX alone has no tables: without remark-gfm a table is printed as its
+  // source, pipes and all. singleTilde is off, so "~" stays a "~".
+  return (
+    <MDXRemote
+      source={source}
+      components={components}
+      options={{
+        mdxOptions: { remarkPlugins: [[remarkGfm, { singleTilde: false }]] },
+      }}
+    />
+  );
 }

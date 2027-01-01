@@ -13,10 +13,11 @@
     "check:size": "node scripts/check-export-size.mjs"
   },
   "dependencies": {
+    "@ubx/docs-ui": "^0.14.0",
     "next": "16.3.4",
     "react": "19.2.8",
     "react-dom": "19.2.8",
-    "@ubx/docs-ui": "^0.14.0"
+    "remark-gfm": "^4.0.1"
   },
   "devDependencies": {
     "@tailwindcss/postcss": "^4",
