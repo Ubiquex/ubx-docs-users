@@ -8,83 +8,78 @@ description: "Guided, step-by-step walkthroughs, from your first stack to runnin
 order: 1
 ---
 
-Each tutorial is a real, reproducible walkthrough, actual commands,
-actual output. Start with Basic if you're new to ubx entirely.
-Intermediate and Advanced assume you've shipped at least one real stack
-already.
+Each tutorial goes through something step by step, with the commands and
+what they print. Start with Basic if ubx is new to you.
+
+Want to work with an AI assistant instead of writing code? Start with
+[Your first approved change](/integrations/mcp).
 
 ## Basic
 
-Get `ubx` running, then author your first stack in real code. Start
-with Setup if this is your first time running `ubx` at all.
+Install `ubx`, begin a stack, and write it as code.
 
 <CardGroup cols={2}>
-  <Card title="Setup & Config" icon="gear" href="/tutorial/setup">
-    2 tutorials
+  <Card title="Setup" icon="gear" href="/tutorial/setup">
+    1 tutorial
 
-    Install ubx, write your first config, understand where it comes from.
+    Install ubx, and begin your first stack.
   </Card>
   <Card title="SDK" icon="code" href="/tutorial/sdk">
     4 tutorials
 
-    Real Go, TypeScript, or Python code, deterministic, compiler-checked.
+    Describe a stack in Go, TypeScript or Python.
   </Card>
 </CardGroup>
 
 ## Intermediate
 
-Real operational patterns, once you've got one stack running: reacting
-to drift, and moving a change between environments.
+What to do when somebody changes something by hand, and how to take a
+change from dev to prod.
 
 <CardGroup cols={2}>
   <Card title="Drift & Adoption" icon="arrows-rotate" href="/tutorial/drift">
-    3 tutorials
+    2 tutorials
 
-    Cause real drift, adopt or revert it, read real attribution.
+    Change something by hand, find it, and keep or undo it.
   </Card>
   <Card title="Environments & Promotion" icon="layer-group" href="/tutorial/promotion">
     2 tutorials
 
-    Ship to dev, promote to prod, with real promotion evidence.
+    Try a change in dev, and then take it to prod.
   </Card>
 </CardGroup>
 
 ## Advanced
 
-The same real patterns, per cloud, plus running a ledger your whole
-team shares.
+One track for each cloud, and one for sharing a ledger with your team.
 
-Already running Terraform? You do not convert your modules, you onboard
-what they built: `ubx scan --all --tfstate ./terraform.tfstate` reads
-your existing state and brings every resource in it under the ledger,
-with no rewrite of anything. See
-[Bulk Onboarding from Terraform State](/concepts/bulk-onboarding), and
-[AWS onboarding](/tutorial/aws/onboarding) for it end to end.
+Do you use Terraform already? You don't have to convert your modules. ubx
+can [take over what is in a state file](/tutorial/aws/onboarding).
 
 <CardGroup cols={2}>
   <Card title="AWS" icon="aws" href="/tutorial/aws">
     5 tutorials
 
-    The full lifecycle against real AWS infrastructure.
+    Queues, taking over what is there, and destroys.
   </Card>
-  <Card title="GCP" icon="google" href="/tutorial/gcp">
+  <Card title="Google Cloud" icon="google" href="/tutorial/gcp">
     3 tutorials
 
-    The same patterns against real Google Cloud infrastructure.
+    A topic with a subscription, and who changed it.
   </Card>
   <Card title="Kubernetes" icon="dharmachakra" href="/tutorial/kubernetes">
     3 tutorials
 
-    Real cluster resources, real Helm releases, real audit-log attribution.
+    A deployment, a Helm release, and who changed something.
   </Card>
   <Card title="Azure" icon="microsoft" href="/tutorial/azure">
     3 tutorials
 
-    The same patterns against real Azure infrastructure.
+    A storage account with a queue, and who changed it.
   </Card>
   <Card title="Remote Ledger Stores" icon="database" href="/tutorial/remote-stores">
     2 tutorials
 
-    A real S3-backed ledger, shared safely across a team.
+    Keep a ledger in a bucket, and share it.
   </Card>
 </CardGroup>

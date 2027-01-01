@@ -1,78 +1,245 @@
 ---
-title: "Connect an AI assistant"
+title: "Your first approved change"
 group: "MCP"
-description: "Ask a real assistant real questions about your own ledger."
+description: "From an empty directory to a queue on AWS that Claude Code proposed and you approved."
+order: 1
 ---
 
-Everything so far involved an assistant helping you *author*. This
-tutorial connects one so it can *answer questions* about what you've
-already shipped, with no ability to change anything.
+On this page you let an assistant propose a change, read it on a page of
+your own, and approve it. It starts from an empty directory and ends with a
+queue in your own AWS account. An empty queue costs nothing.
 
-## Start the server
+You need [ubx](/install), [Claude Code](https://claude.com/claude-code),
+and an AWS account that the `aws` command is logged in to. Check that it is
+the right one:
 
 ```bash
-ubx mcp
+aws sts get-caller-identity
 ```
 
-This blocks, serving requests over stdio. Leave it running, or let your
-MCP client start it for you.
+You have another cloud? [ubx has eight providers](/providers), and the
+steps are the same. Another assistant works the same way too. Only the
+[setup](#other-clients) differs.
 
-## Connect a client
+## Some words first
 
-```json
-{
-  "mcpServers": {
-    "ubx": { "command": "ubx", "args": ["mcp"] }
-  }
-}
+A **stack** is a set of resources that belong together, such as everything
+the payments service needs. It has a directory of its own.
+
+The **ledger** is the record of every change to that stack, and of who
+approved it. It is a directory of files.
+
+A **provider** is the program that talks to a cloud.
+
+**MCP** is how an assistant gets tools. `ubx mcp` is a program that your
+assistant starts by itself, and that gives it ubx's eight tools.
+
+## Give Claude Code the tools
+
+Make an empty directory for the stack, and tell Claude Code to start ubx on
+it:
+
+```bash
+mkdir -p ~/stacks/payments
+cd ~/stacks/payments
+claude mcp add ubx -- ubx mcp --serve ~/stacks/payments
 ```
 
-Point your client's working directory at your real `payments/`
-directory, same defaults a human sitting there would get.
+Now check it:
 
-That directory is where the assistant reads both your ledger and your
-`.ubx/config` from. If your client launches the server somewhere else,
-the tools say so rather than reporting an empty ledger: you get an
-error naming the directory they actually looked in. The assistant can
-also pass a `ledger_dir` per call to name a stack root directly, and a
-`~/` path in it works the way you would write it.
-
-## Ask it something real
-
-In your assistant's own chat interface:
-
-```
-Why does the pipeline-events queue have a 14 day retention?
+```bash
+claude mcp list
 ```
 
-The assistant calls `ubx_why` internally, reads the exact same ledger
-`ubx why` would from your terminal, and answers from real data, your
-own real proposal, your own real signature.
+You should see `ubx` with `Connected` behind it. You never start
+`ubx mcp` yourself. Claude Code starts it with each session and stops it
+at the end.
 
-## Confirm it can't change anything
+There is nothing to configure. What the stack is, you say in the next step.
 
-Ask it to change the retention period. It can't, there's no tool
-exposed for that. It can only describe what already happened.
+## Ask for a queue
 
-## What you just did
+Start `claude` in the same directory, and ask:
 
-You gave an AI assistant real, direct access to your infrastructure's
-history, and confirmed it structurally cannot act on your behalf, only
-help you understand what you already decided.
+```text
+This is a new stack, payments. We work on AWS in Frankfurt.
+Use ubx to create a queue called acme-orders.
+```
 
-## Client guides
+Claude Code asks before it uses a tool for the first time. You can allow
+all of ubx's tools. None of them can approve a change.
 
-The walkthrough above uses a generic client config. For the real,
-current config format of a specific client instead:
+You get **two pages to approve**: one for what the stack is, and one for
+the queue.
 
-- [Claude Desktop](/integrations/mcp-claude-desktop)
+## Approve what the stack is
+
+Claude proposes the settings of the stack. Then Claude Code asks whether it
+may open a page for you:
+
+```text
+MCP server “ubx” wants to open a URL
+Stack payments has a change for you to approve or decline.
+The agent says: …
+Opening the page approves nothing.
+http://127.0.0.1:39275/approve/payments/ce6e286529f21aa79219ae044bd07aad49d4e14451a3dc566ae2fc774ec21c10
+❯ Accept    Decline
+```
+
+Choose **Accept**. That only opens the page in your browser. Nothing is
+approved by it.
+
+<Note>
+  Claude Code can do this from version 2.1.287 on. If you see no such
+  question, or your browser doesn't open, use the link itself. Claude
+  gives it to you when it stops waiting. **Ctrl+O** shows it earlier, with
+  the rest of what Claude said.
+</Note>
+
+The page says which provider the stack gets, where that sends requests,
+which variables it can read, and its settings:
+
+```text
+This changes no infrastructure. It records the first settings of stack payments. The stack
+  can't get another name after this.
+
+== SETTINGS ==
+
+providers.aws.config.region = "eu-central-1"
+providers.aws.kind = "ubx"
+providers.aws.name = "aws"
+providers.aws.source = "ubiquex/aws"
+providers.aws.version = "5.0.0"
+```
+
+Look at the name and the region, and press **Approve this change**.
+
+## Approve the queue
+
+Claude goes on by itself, plans the queue and asks to open the second page.
+This one shows the change:
+
+```text
+This change creates 1, modifies 0 and destroys 0 resource(s).
+
+== WHERE THIS HAPPENS (1) ==
+
+These are the providers that it goes through, with what the stack's settings are for each.
+  ubx does not apply it with other ones.
+A resource can say something else for itself, such as another region. That is one of its
+  attributes below.
+
+ubiquex/aws 5.0.0, region eu-central-1
+
+== CREATE (1) ==
+
++ create payments.aws_sqs_queue.acme-orders
+    config.queue_name = "acme-orders"
+    provider.schema = "ubiquex/aws"
+    provider.source = "aws"
+    provider.version = "5.0.0"
+```
+
+Below it is what Claude wrote about the change, under a heading that says
+nobody checked it. Go by the change, not by the description.
+
+Press **Approve this change**. If you don't want the change, press
+**Decline** instead. You can give a reason, and Claude gets to read it.
+
+## See it applied
+
+Go back to Claude Code. You don't have to say anything. It was waiting for
+your answer, and a few seconds later Claude reports something like this:
+
+```text
+The acme-orders queue now exists in Frankfurt, created through the new payments stack
+after you approved it.
+```
+
+Claude doesn't wait forever. If you take longer than about a minute, it
+may stop, show you the link, and ask you to say when you are done. The
+plan is still there. Approve it, and tell Claude.
+
+If you choose **Decline** in Claude Code, only the page stays closed. The
+plan is neither approved nor declined, and Claude gives you the link.
+
+## Ask who approved it
+
+```text
+Who approved the queue?
+```
+
+Claude reads the ledger. In our run the answer started like this:
+
+```text
+The ledger can't say who by name. It records the approver only as loopback:presence,
+meaning someone who could open the approval page on the machine running ubx, or through
+a tunnel to it.
+```
+
+That is as much as ubx knows. The page can't tell who sits at your
+machine, so the ledger doesn't claim it. You can
+[read the same record yourself](/concepts/audit-surface#without-an-assistant),
+and check that nobody altered it:
+
+```bash
+ubx verify
+```
+
+## Change something behind its back
+
+Open the queue in the AWS console, and set its visibility timeout to 60
+seconds. Then ask:
+
+```text
+Has anybody changed the queue outside ubx?
+```
+
+Claude compares AWS with the ledger and finds it:
+
+```text
+Yes, there's one change. The visibility timeout on acme-orders is now 60 seconds, but ubx
+created it with 30.
+```
+
+It offers to undo that or to keep it. Either way you get a page to approve.
+[More about drift](/concepts/drift).
+
+When you are done, ask Claude to remove the queue. The page then has a box
+to tick, because something is destroyed.
+
+## Before you go on
+
+<Warning>
+  **Don't close the assistant while something is being created.** Most
+  assistants stop `ubx mcp` a few seconds after they close. If that
+  happens in the middle of a create, nobody knows whether the cloud
+  finished it, and you have to go and look.
+  [What to do then](/concepts/executor#a-create-with-an-unknown-result).
+</Warning>
+
+ubx uses the AWS login of the shell that you start `claude` in.
+[Where it looks](/providers/aws#login). The assistant never gets it.
+
+Put the directory into Git, so that the ledger has a history and your team
+can read it. ubx wrote a `.gitignore` that leaves out what belongs to your
+machine only. Commit everything else, also
+[`.ubx/ledger.lock`](/concepts/ledger#keep-the-whole-ledger-with-its-pointer).
+
+## Other clients
+
 - [Claude Code](/integrations/mcp-claude-code)
+- [Claude Desktop](/integrations/mcp-claude-desktop)
 - [VS Code](/integrations/mcp-vscode)
 - [Cursor](/integrations/mcp-cursor)
-- [ChatGPT](/integrations/mcp-chatgpt) (desktop app only -- not
-  supported in ChatGPT web)
+- [ChatGPT](/integrations/mcp-chatgpt), the desktop app only
+
+If ubx should run on another machine than your assistant, see
+[Run ubx on a remote machine](/integrations/mcp-remote).
 
 ## See also
 
-- [MCP Server](/concepts/mcp-server)
-- [`ubx mcp`](/cli-reference/mcp)
+- [Settings of a stack](/concepts/stack-settings), and how to change them
+- [Known limits](/concepts/known-limits), what ubx can't do yet
+- [MCP Server](/concepts/mcp-server), what the assistant can and can't do
+- [`ubx mcp`](/cli-reference/mcp), every tool, with sample answers

@@ -1,107 +1,67 @@
 ---
-title: "Promoting a real change"
-description: "Move a proven change from dev to prod, with real evidence."
+title: "Promoting a change"
+description: "Run the program of dev again, for prod."
 ---
 
-`ubx promote` never copies dev's resolved values into prod. It
-re-resolves the same original SDK program, fresh, against prod's own
-real config and state.
+The queue works in dev, and now prod should have it. `ubx promote` doesn't
+copy it. It runs the program of dev again, with the settings and the ledger
+of prod.
 
-## Write and accept it in dev
+## Promote
 
-```bash
-cd envs/dev/payments
-```
-
-```go
-package main
-
-import sdk "github.com/ubiquex/ubx-sdk-go/runtime"
-
-func main() {
-	sdk.Main(sdk.Stack("payments", func() {
-		sdk.Intent(sdk.IntentInfo{
-			Summary: "payments own SQS queue, in Go",
-		})
-		sdk.Resource(Queue, "pipeline-events", QueueConfig{
-			Name:                    "pipeline-events",
-			MessageRetentionSeconds: 259200,
-		})
-	}))
-}
-```
-
-Resolve and accept it in dev, same as any other source:
+Go to dev, and take the ID from [the page before](/tutorial/promotion/two-environments):
 
 ```bash
-ubx resolve create_platform.go --out resolved.json
-ubx accept resolved.json
+cd ../../dev/payments
+ubx promote 5f589f5d790c09fdfd31ba47983046a8a362898d0a7cb235e892bee12de9880b --to ../../prod/payments
 ```
 
-```bash
-resolved: payments: 1 create(s), 0 change(s), 0 terminate(s)
-accepted 0f7645e8be31... (stack payments)
-```
-
-Promote it. `ubx promote` re-reads `create_platform.go` from disk and
-re-runs it through the real evaluator, against prod's own real
-context, never a copy of what dev's own run computed:
-
-```bash
-ubx promote 0f7645e8be310a... --to ../../prod/payments
-```
-
-```bash
-promoted 0f7645e8be31… -> payments (../../prod/payments)
+```text
+promoted 5f589f5d790c… -> payments (../../prod/payments)
 Plan  payments
 
-  + aws_sqs_queue.pipeline-events create
-      message_retention_seconds: 259200
-      name: "pipeline-events"
+A queue for orders
 
-delta: +1 create(s), ~0 change(s), -0 terminate(s)
+  + aws_sqs_queue.orders create
+      queue_name: "acme-orders"
+      visibility_timeout: 30
 
-plan: ../../prod/payments/.ubx/plans/de145dd66917....json
-ubx-proposal: de145dd66917d5e74c172...
-next: ubx ship de145dd66917
+delta: +1 ~0 -0
+
+blast radius: +1 ~0 -0
+
+plan: ../../prod/payments/.ubx/plans/ebb49d63ede7c1cf567867f84d384a9c27c3d0c7ab2c5f40e9e01a82ca9c9799.json
+ubx-proposal: ebb49d63ede7c1cf567867f84d384a9c27c3d0c7ab2c5f40e9e01a82ca9c9799
+next: ubx ship ebb49d63ede7
 ```
 
-Now edit the program after the fact — say, doubling the retention —
-without re-drafting:
+## Approve it in prod
 
 ```bash
-ubx promote 0f7645e8be310a... --to ../../prod/payments
+cd ../../prod/payments
+ubx ship ebb49d63ede7
 ```
 
-```bash
-promote: re-resolve create_platform.go: create_platform.go
-has changed since the source proposal was drafted (was
-sha256:b602525a2996..., now sha256:e818e9bee16c...) --
-promote only re-runs an UNCHANGED program; a changed
-program is new intent, not a promotion. Draft it fresh
-instead, e.g. "ubx plan create_platform.go"
+ubx shows the plan, and you type `yes`. The queue is made in the region of
+prod. The ledger of prod keeps which change in dev it comes from.
+
+## Edit the program, and try again
+
+Go back to dev, change the timeout in `create_platform.go` to 45, and run
+the same `ubx promote` once more:
+
+```text
+promote: re-resolve create_platform.go: create_platform.go has changed since the source
+  proposal was drafted (was sha256:0e7f9d92…, now sha256:75b7dae2…) -- promote only re-runs
+  an UNCHANGED program; a changed program is new intent, not a promotion. Draft it fresh
+  instead, e.g. "ubx plan create_platform.go"
 ```
 
-A real, expected refusal — the accepted source proposal no longer
-describes what's actually on disk, so promoting it would silently
-claim provenance for a program it never actually ran. Draft and accept
-the new version fresh instead.
-
-A proposal accepted before chat was removed as an authoring medium can
-still be explained (`ubx why` still reads a captured dialogue), but
-`ubx promote` refuses to re-resolve one outright: the re-resolution
-machinery a dialogue-sourced promotion depended on is gone along with
-chat itself. Only an SDK-sourced proposal is a real re-derivable case
-today.
-
-## What you just did
-
-You moved a real change from dev to prod as a genuine re-derivation,
-never a blind copy: the same SDK program, re-run against prod's own
-real context, correctly refused once it no longer matched what was
-accepted. The promotion's own lineage is permanently recorded, not just
-implied by a commit message.
+ubx refuses, because nobody has approved this program in dev. Plan and ship
+it there first. Then promote that.
 
 ## Next
 
-You've completed Environments & Promotion.
+<Card title="AWS" icon="aws" href="/tutorial/aws">
+  References, taking over what is there, and destroys.
+</Card>

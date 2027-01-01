@@ -1,4 +1,5 @@
 import { MDXRemote } from "next-mdx-remote/rsc";
+import remarkGfm from "remark-gfm";
 import Link from "next/link";
 import { CodeBlock } from "@ubx/docs-ui";
 import * as mintlify from "./mintlify";
@@ -23,6 +24,16 @@ function extractText(node: React.ReactNode): string {
   return "";
 }
 
+// The id that a link such as /concepts/executor#when-you-stop-it points at,
+// formed the way GitHub does it, so a link reads the same in both places.
+function headingId(children: React.ReactNode): string {
+  return extractText(children)
+    .toLowerCase()
+    .replace(/[^a-z0-9 _-]/g, "")
+    .trim()
+    .replace(/ /g, "-");
+}
+
 const components = {
   // Mintlify shims, spread first so the element mappings below still win
   // for anything that collides with a plain HTML tag name.
@@ -31,10 +42,10 @@ const components = {
     <h1 className="mt-10 mb-4 text-2xl font-medium text-primary" {...p} />
   ),
   h2: (p: React.ComponentProps<"h2">) => (
-    <h2 className="mt-10 mb-3 border-b border-border pb-2 text-xl font-medium text-foreground" {...p} />
+    <h2 className="mt-10 mb-3 border-b border-border pb-2 text-xl font-medium text-foreground" id={headingId(p.children)} {...p} />
   ),
   h3: (p: React.ComponentProps<"h3">) => (
-    <h3 className="mt-8 mb-2 text-base font-medium text-foreground" {...p} />
+    <h3 className="mt-8 mb-2 text-base font-medium text-foreground" id={headingId(p.children)} {...p} />
   ),
   p: (p: React.ComponentProps<"p">) => (
     <p className="my-4 leading-relaxed text-foreground" {...p} />
@@ -98,5 +109,15 @@ const components = {
 };
 
 export function Mdx({ source }: { source: string }) {
-  return <MDXRemote source={source} components={components} />;
+  // MDX alone has no tables: without remark-gfm a table is printed as its
+  // source, pipes and all. singleTilde is off, so "~" stays a "~".
+  return (
+    <MDXRemote
+      source={source}
+      components={components}
+      options={{
+        mdxOptions: { remarkPlugins: [[remarkGfm, { singleTilde: false }]] },
+      }}
+    />
+  );
 }

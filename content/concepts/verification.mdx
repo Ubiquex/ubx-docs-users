@@ -1,65 +1,92 @@
 ---
 title: "Hash-Chain Verification"
-description: "Tamper evidence, not just tamper prevention."
+description: "How ubx finds an edit in an old proposal, and which edits it can't find."
 ---
 
 Say someone wanted to quietly rewrite history, change an old, already
 approved decision to hide what really happened. If the ledger were just
-a folder of ordinary files, nothing would stop them, and nothing would
-even tell you it happened. Hash-chain verification is what makes that
-kind of quiet edit detectable, every time.
+a folder of ordinary files, nothing would even tell you it happened. ubx
+chains the proposals together by their hashes, so that an edit in one of
+them shows.
 
 ## How it works
 
 Every [proposal](/concepts/proposal)'s own ID is a hash computed from its
-full content, including a `parent` field pointing at the proposal right
-before it. That one detail is what makes the whole chain provable: change
-anything inside an old proposal, and its true hash changes too. The
-*next* proposal in the chain still points at the *old* hash, since that's
-what was true when it was written. The link is now visibly broken.
+content, including a `parent` field pointing at the proposal right
+before it. Change anything in that content, and its true hash changes
+too. The *next* proposal in the chain still points at the *old* hash,
+since that's what was true when it was written. The link is now visibly
+broken.
 
 ```bash
 ubx verify
 ```
 
-```bash
-verify: 47 proposal(s) checked
+```text
+verify: 5 proposal(s) checked
 chain: intact
+acceptance: 0 re-derived, 5 convenience-tier (local), 0 inconclusive
 ```
 
-A clean run recomputes every proposal's hash from scratch, confirms every
-`parent` reference matches, and confirms every signature is real.
+A clean run recomputes every proposal's hash from scratch and confirms that
+every `parent` matches. For a change that was approved on the
+[approval page](/cli-reference/mcp#approve-or-decline) it also checks that
+the page is still there, unaltered, and is what the proposal looks like.
 
-## Why "nobody would notice" doesn't work
+The approval is not part of the ID, because the ID is what gets approved.
+So it is covered in another way. The next entry has a hash of the approval
+before it, and so has the record of each attempt to apply it.
 
-A system that just trusts whatever's on disk, with no way to check it,
-relies entirely on nobody ever having a reason to lie, make a mistake, or
-get hacked. That's not a real guarantee, it's just an absence of
-scrutiny. The moment you actually need to prove something happened a
-certain way, "we never checked" isn't an answer anyone can rely on.
+## What an edit looks like
 
-## What this actually looks like
+Here somebody changed what the second of four proposals says. ubx says
+which one, and that the two after it can't be relied on either:
 
-If a single old proposal were tampered with, verification doesn't just
-fail vaguely, it names exactly where:
-
-```bash
-ubx verify
+```text
+verify: 4 proposal(s) checked
+  637c30b1c96a52857ec9c1fc9268bbef3e4e3e3eeafd69b2887cc5fc0081ab3f: hash_mismatch -- recomputed content hash b04fb5001de642bdd808efb1007d170d832522c6f5904aaa755ef222efd28c82 does not match its own id
+  afba42610bcc94c6734b0ec9846828010f2ddc255e521c52522ec10ab396c3f6: tainted_descendant -- this proposal's own hash checks out, but it extends a chain that already contains a tampered proposal
+  8b8703dcd5b1f3ee416c02de54131fe78f6ada3398c9c46f78500eeabb27554f: tainted_descendant -- this proposal's own hash checks out, but it extends a chain that already contains a tampered proposal
+chain: BROKEN (3 finding(s), see above)
+acceptance: 0 re-derived, 4 convenience-tier (local), 0 inconclusive
+verify: 3 chain finding(s), 0 acceptance re-derivation(s) failed -- see above
 ```
 
-```bash
-verify: 47 proposal(s) checked
-  8224643bbbc5...: hash_mismatch -- recomputed content hash does not match its own id
+And here somebody put another name into the approval of that proposal:
+
+```text
+verify: 4 proposal(s) checked
+  637c30b1c96a52857ec9c1fc9268bbef3e4e3e3eeafd69b2887cc5fc0081ab3f: acceptance_mismatch -- its approval is not the one that attempt 1 to apply it ran on, by the record of that
 chain: BROKEN (1 finding(s), see above)
+acceptance: 0 re-derived, 4 convenience-tier (local), 0 inconclusive
+verify: 1 chain finding(s), 0 acceptance re-derivation(s) failed -- see above
 ```
 
-To actually hide a change like this, someone would have to recompute and
-re-sign every single proposal after the one they edited, all the way to
-today, forging every real approval along the way. That's a fundamentally
-different, much harder problem than editing one file.
+You don't have to run `ubx verify` to be safe from such a ledger. Every
+command that plans or applies checks the chain first, and refuses if it is
+broken.
+
+## What it can't see
+
+Nothing in the ledger is signed. A hash shows that content and ID belong
+together. It doesn't show who wrote them. So two things stay hidden from
+`ubx verify`:
+
+- **An edit of the newest approval**, as long as nothing came after it and
+  it wasn't applied. ubx says when that is so.
+- **A chain that somebody computed again.** Somebody who can write to the
+  ledger's files can edit an old proposal, and then compute its hash and
+  every one after it again. That takes a small program, and the result is a
+  chain that fits.
+
+Against the second, keep a copy that this person can't write to. Push the
+ledger to a git server that refuses to rewrite history, or keep
+[the newest ID](/concepts/ledger#keep-the-whole-ledger-with-its-pointer)
+somewhere else. A chain that was computed again ends in another ID. That
+one ID covers every proposal before it, and their approvals too.
 
 ## Why it matters
 
-You don't have to take anyone's word that the history is genuine. You
-can check it yourself, at any time, and get a mathematically real
-answer, not a guess based on trust.
+You can check at any time whether an old proposal was edited by accident or
+by somebody who didn't know about the chain, without asking the person who
+wrote it. For somebody who does know, control who can write to the ledger.

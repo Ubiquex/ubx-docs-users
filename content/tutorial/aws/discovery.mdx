@@ -1,59 +1,42 @@
 ---
 title: "Cloud-side discovery"
-description: "Find resources by tag, no state file at all."
+description: "Find resources by tag, without a state file."
 ---
 
-Infrastructure created by hand, in the console, with no tool ever
-involved, has no state file to read from. This tutorial finds it a
-different way.
+Somebody made resources by hand in the console. There is no state file, but
+they have a tag.
 
-## Discover by tag
+This uses the stack `legacy` from
+[the tutorial before](/tutorial/aws/onboarding), because it works only with
+Terraform's provider for AWS.
 
-```bash
-ubx scan --discover --tag team=payments --stack payments
-```
-
-```bash
-found 4 resource(s) matching team=payments, not yet in the ledger
-next: ubx accept <hash>  (record them as-is, zero blast radius)
-```
-
-Real ARNs, enumerated directly from AWS's own tagging API.
-
-## Preview the grouping first
-
-Before committing to a stack name:
+## Look first
 
 ```bash
-ubx scan --discover --suggest-stacks --tag team=payments
+ubx scan --discover --tag team=payments --suggest-stacks --stack-tag service
 ```
+
+ubx asks the tagging API of AWS, and shows what it found, grouped by the
+tag `service`. It writes nothing.
+
+## Take them over
 
 ```bash
-suggested grouping (by tag "team"):
-  payments: 4 resource(s)
+ubx scan --discover --tag team=payments --region eu-west-1 --out found.json
 ```
 
-Read-only, nothing written yet.
-
-## Accept what you found
+This makes one proposal for everything that has the tag. Look at
+`found.json`, and approve it:
 
 ```bash
-ubx accept <hash>
+ubx accept found.json
 ```
 
-```bash
-accepted <hash> (stack payments)
-4 resource(s) adopted, 0 changed
-```
-
-## What you just did
-
-You brought infrastructure that predates any tooling under the ledger,
-using nothing but real tags and a real, live cloud read, no state file
-ever involved.
+If ubx found a type that it can't look up by itself, it
+[says so](/concepts/discovery-tiers) and leaves it out.
 
 ## Next
 
 <Card title="Auditing your own history" icon="chart-line" href="/tutorial/aws/audit">
-  Real metrics computed from everything you've shipped so far.
+  Read back what happened, and check it.
 </Card>

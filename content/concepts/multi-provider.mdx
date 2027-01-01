@@ -1,61 +1,61 @@
 ---
 title: "Multi-Provider Stacks"
-description: "One signed proposal can span more than one provider binary."
+description: "One stack can have several providers, and one change can use them all."
 ---
 
-Real infrastructure often spans more than one system, an AWS-hosted
-database alongside a Helm release running on the Kubernetes cluster that
-talks to it. If a tool could only handle one provider per change, that
-one real, connected piece of infrastructure would have to be split into
-separate, disconnected proposals, losing the fact that they're actually
-related.
+A service often needs more than one system: a queue in AWS, a repository on
+GitHub, a deployment in a cluster. One stack can have all of them, and one
+change can touch them together. It gets one approval.
 
-## How it works
-
-A single stack, and a single proposal, can name resources owned by
-entirely different provider binaries, declared together in config:
-
-```
-# .ubx/config.hcl
-thirdparty_providers = {
-  "hashicorp/aws" = "6.54.0"
-  "hashicorp/helm" = "2.13.0"
-}
-```
-
-Given a resource type, ubx works out which declared provider actually
-owns it. That's computed, the same way dependency order between
-resources is computed, never something you have to wire together by
-hand.
-
-## Why one provider per proposal doesn't work
-
-Splitting a genuinely connected change into separate proposals, one for
-the AWS half, one for the Helm half, loses the fact that they belong to
-the same real decision. You'd lose one review, one signature, one
-blast-radius number covering the whole real change, and you'd have no
-way to guarantee they ship in the right order relative to each other.
-
-## What this actually looks like
-
-Which provider handles a given resource is recorded on the resource
-itself, visible to a reviewer before they sign:
+## Begin with several
 
 ```bash
-ubx plan create_platform.go
+ubx init --name payments \
+  --provider ubiquex/aws --provider ubiquex/github \
+  --set aws.region=eu-central-1 --set owner=acme
 ```
 
-```bash
-+ aws_db_instance.payments-db      create  (hashicorp/aws)
-+ helm_release.payments-migrator   create  (hashicorp/helm)
+With an assistant, just say it: "This stack is on AWS in Frankfurt and has
+repositories in the GitHub organization acme." You can also
+[add one later](/concepts/stack-settings#change-the-settings).
+
+## Which provider a resource gets
+
+You don't say it. The type says it: `aws_sqs_queue` is from AWS, and
+`github_repository` from GitHub. That is why two providers that have the
+same type can't be in one stack, such as `ubiquex/aws` and `hashicorp/aws`.
+
+Resources of one provider can [use values](/cli-reference/plan#use-a-value-of-another-resource)
+of another's. ubx applies them in the order that this needs.
+
+## If one can't be loaded
+
+A download can fail, or a version may not exist for your computer. The
+other providers go on working. You can plan, scan and apply everything that
+doesn't need the broken one, and the assistant is told which one it is and
+why.
+
+A change that does need it is refused:
+
+```text
+plan: resolve: a provider of the stack could not be loaded: no provider that was loaded has the
+  type "random_pet", and one that was not may have it. Not loaded: hashicorp/random: … provider
+  release not found for this platform: registry.opentofu.org, where ubx downloads from, has no
+  hashicorp/random 3.7.2 for linux/amd64
 ```
 
-At ship time, the executor maintains a real client per provider
-involved, dispatching each resource correctly, in the right dependency
-order, regardless of how many different providers the proposal touches.
+No other provider steps in for it. To get rid of it, ask your assistant to
+[give it another version or take it out](/concepts/stack-settings#change-the-settings).
+That works while it is broken.
 
-## Why it matters
+## What you can't do
 
-Infrastructure that's actually one connected decision gets reviewed and
-signed as one connected decision, even when it spans more than one real
-provider.
+A stack has each provider once. For two AWS accounts, make two stacks. For
+two regions, one stack is enough, because a resource can
+[name its own](/providers/aws#another-region-for-one-resource).
+
+## See also
+
+- [ubx's own providers](/providers)
+- [Use one of Terraform's providers](/providers/terraform)
+- [Settings of a Stack](/concepts/stack-settings)

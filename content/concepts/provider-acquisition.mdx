@@ -1,88 +1,98 @@
 ---
-title: "Provider Acquisition"
-description: "Fetching and verifying real provider binaries before they're ever trusted."
+title: "Where Providers Come From"
+description: "What ubx downloads, what it checks, and which version a plan is held to."
 ---
 
-Before ubx can talk to a real cloud, it needs the real provider binary
-that speaks that cloud's own protocol. Downloading and running an
-executable from the internet, without checking it, is exactly the kind
-of thing worth being careful about.
+A provider is a program that talks to a cloud. Which ones a stack has is in
+its [settings](/concepts/stack-settings), each with an exact version. ubx
+downloads a provider when it first needs it, and keeps it on your machine
+for every stack.
 
-## How it works
+## Two kinds
 
-A provider binary is downloaded from its real registry and its
-signature verified before it's ever launched. An unverified or tampered
-binary is refused outright, never silently trusted:
+**[ubx's own](/providers)**, such as `ubiquex/aws`, have two parts. One is a
+schema. It says which types there are, which settings the provider takes,
+where it sends requests and which variables it gets. Its version is the one
+in your settings. The other is a program that reads the schema. All eight
+use the same one.
 
+**[Terraform's](/providers/terraform)**, such as `hashicorp/helm`, are one
+program each. Somebody else wrote it.
+
+## Before and after you approve
+
+No program of somebody else's is downloaded or started before a person
+approved the settings that name it.
+
+For one of ubx's own, ubx downloads the schema before that and starts its
+own program on it, to check the settings. That program gets no login then.
+
+The page on which you approve lists the programs, where they send
+requests, and the variables they get.
+
+## What is checked
+
+- **One of Terraform's.** The checksum file has to carry a valid signature
+  by the key that the registry names, and the download has to match its
+  checksum.
+- **One of ubx's own.** The download has to match the checksum file of the
+  same release. That finds a damaged download. It doesn't prove who
+  published the release.
+
+A copy from a mirror directory (`UBX_PROVIDER_MIRROR`,
+`UBX_SCHEMA_MIRROR` or `UBX_DYNAMIC_PROVIDER_MIRROR`) is not checked. Set
+one only to a directory that you filled yourself.
+
+## A plan is held to its version
+
+A plan records the version and the settings of each provider that it uses.
+If the stack's settings say something else when the change is to be applied,
+ubx refuses:
+
+```text
+ship: nothing was applied: the stack pins another version of a provider than this proposal was
+  made with: provider "acme/vault" is pinned to 1.1.0 now, and was pinned to 1.0.0 then. Plan
+  the change again and have that approved, or pin 1.0.0 again
 ```
-# .ubx/config.hcl
-thirdparty_providers = {
-  "hashicorp/aws" = "6.54.0"
+
+The same goes for a setting such as the region. Otherwise you could approve
+a queue in Frankfurt and get one in Ireland.
+
+## Another version
+
+Ask your assistant to
+[change the settings](/concepts/stack-settings#change-the-settings), and
+approve that. It counts from the next call on, and you don't have to
+restart anything. [`ubx providers check`](/cli-reference/providers) tells
+you about newer versions of Terraform's providers.
+
+## The program behind ubx's own
+
+It is called `ubx-provider-dynamic`. Each schema names the build that it was
+made with, and ubx runs the newest release with the same major version. So
+a fix in the program reaches you without a new schema. A plan doesn't name
+its version. The record of the apply does:
+
+```bash
+jq .provider_programs ledger/applies/*.apply.json
+```
+
+```json
+{
+  "aws": {
+    "program": "ubx-provider-dynamic",
+    "version": "1.5.0"
+  }
 }
 ```
 
-Once acquired, that specific version is cached locally and reused across
-every stack on the same machine. A version pinned in your own config
-always resolves to the exact binary that version implies, never a
-substitute.
+Set `UBX_PROVIDER_DYNAMIC_EXACT=1` to run exactly the build that the schema
+names.
 
-## The two things a provider pin controls
+## Which version was used
 
-For providers ubx ships its own schemas for, there are two versions, and
-only one of them is yours to pin.
-
-**The schema snapshot version is yours**, and it behaves exactly as above.
-`version = "4.0.0"` resolves to 4.0.0, always. It is part of what gets
-reviewed and recorded when you accept a proposal, so it never moves under
-you.
-
-**The binary that reads that snapshot is not.** Every snapshot records
-which build of ubx's provider server produced it, and ubx runs the newest
-release compatible with that record rather than that exact build. It never
-crosses a major version.
-
-This matters when a bug is found in the server itself rather than in a
-schema. Without it, a fix cannot reach you until every published snapshot
-is regenerated and re-released, which is a version bump on work that
-changed no schema. Real example: a serialization bug that made a resource
-get created in the cloud and then fail on the way back was fixed and
-released within the hour, and could not have reached a single stack,
-because every published snapshot named an older build.
-
-If you need a byte-identical rebuild of an earlier run, set
-`UBX_PROVIDER_DYNAMIC_EXACT=1` and ubx runs precisely the build each
-snapshot records. Either way the exact binary that ran is recorded in the
-proposal, so `ubx why` can always tell you what produced a reading rather
-than leaving you to infer it.
-
-## Why skipping verification would be a real risk
-
-A provider binary is a real, running executable with real access to
-your credentials and your infrastructure. Trusting a download without
-checking its signature means trusting that nothing between the registry
-and your machine ever tampered with it, a real, avoidable risk for
-something with that much reach.
-
-## What this actually looks like
-
-The verified binary's own checksum is recorded alongside the
-observations it produces:
-
-```bash
-ubx why payments.aws_sqs_queue.pipeline-events
-```
-
-```bash
-source: document create_platform.go, content_hash=sha256:9f2a...
-```
-
-`ubx why` can eventually show not just who signed a change, but which
-exact, verified tool actually read the state behind it, the checksum is
-already recorded in the ledger's own resolution data, whether or not
-every view of it renders that detail today.
-
-## Why it matters
-
-Every real cloud call ubx makes goes through a binary that was
-downloaded once, verified once, and never silently substituted, giving
-the whole chain of trust a real, checkable foundation underneath it.
+The `state` tool of an assistant has the provider and version that the
+ledger recorded with the last change of a resource. A scan reads with the
+version that the settings name now. If that is another one, and something
+differs, the scan says so, because
+[the difference can come from that](/cli-reference/scan#after-a-change-of-the-provider-version).

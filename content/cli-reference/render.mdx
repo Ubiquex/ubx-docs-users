@@ -1,86 +1,65 @@
 ---
 title: "ubx render"
-description: "Generate override statements from real drift, in the stack's own SDK language."
+description: "Write the code that keeps a change somebody made outside ubx."
 ---
 
-`ubx render` generates override statements directly from live drift,
-mechanically, with zero AI. For one drifted resource (`--from-drift`)
-or every drifted resource in a stack (`--sync-overrides`), it writes the
-override that would pin the resource's current, drifted values, in the
-stack's own SDK language. It never writes to the ledger.
+Somebody changed a resource by hand, and you want to keep that. If the
+stack is an SDK program, the program has to say so too, or your next plan
+changes it back. `ubx render` writes that line of code for you, as an
+[override](/concepts/overrides).
 
-It used to also project a stack's current state as a D2 diagram or,
-with `--md`, a markdown document. Those outputs, and `--md`, `--out`
-and `--check` with them, are gone: with an agent authoring changes and
-the ledger recording them, nobody was reading a committed projection.
-[`ubx status`](/cli-reference/status) and [`ubx why`](/cli-reference/why)
-answer what exists and how it got that way.
+It prints the code. It changes no file, no resource and no ledger.
 
 ## Usage
 
 ```bash
-ubx render [flags]
+ubx render --sync-overrides
+ubx render --from-drift <address>
 ```
 
-## Examples
+Run it in the directory that has the program. There has to be exactly one
+program in it, and ubx writes in the language of that one.
 
-Generating override statements from real drift:
+## Example
 
 ```bash
-ubx render --stack payments --sync-overrides
+ubx render --sync-overrides
 ```
 
-```bash
-sdk.Override("payments.aws_sqs_queue.pipeline-events", map[string]any{
-	"message_retention_seconds": 1209600,
+```go
+sdk.Override("payments.aws_sqs_queue.orders", map[string]any{
+	"visibility_timeout": 60,
 })
 ```
 
-One drifted resource only:
-
-```bash
-ubx render --stack payments --from-drift payments.aws_sqs_queue.pipeline-events
-```
+Put it into your program. Do this before you keep the change in the ledger,
+because afterwards there is no drift to write it from.
 
 ## Flags
 
-<ResponseField name="--stack" type="string">
-  Which stack. Required: override generation always covers exactly one stack.
-</ResponseField>
-
-<ResponseField name="--from-drift" type="string">
-  Generate a single override statement for one drifted resource's address. Mutually exclusive with `--sync-overrides`.
+<ResponseField name="--ledger" type="string">
+  The stack's ledger: a directory, or the address of a remote store. Without it, what `UBX_LEDGER` says, or else the working directory.
 </ResponseField>
 
 <ResponseField name="--sync-overrides">
-  Walk the whole stack's drift and generate an override statement for every drifted resource.
+  Write an override for every resource of the stack that drifted.
 </ResponseField>
 
-<ResponseField name="--source / --provider-version / --provider" type="string">
-  Provider selection. `--provider` and `--source` are mutually exclusive; `--source` requires `--provider-version`.
+<ResponseField name="--from-drift" type="string">
+  Write one for this address only. Not together with `--sync-overrides`.
 </ResponseField>
 
-<ResponseField name="--provider-config" type="string" default="{}">
-  JSON object configuring the provider (default `{}`).
-</ResponseField>
-
-<ResponseField name="--ledger-dir" type="string" default=".">
-  Root directory containing `ledger/` and `.ubx/` (default `.`).
-</ResponseField>
-
-<ResponseField name="--timeout" type="string" default="1m0s">
-  Overall timeout for the drift scan (default `1m0s`).
+<ResponseField name="--timeout" type="string" default="1m">
+  Time limit for reading the resources.
 </ResponseField>
 
 ## Notes
 
-One of `--from-drift` or `--sync-overrides` is required. Both are
-entirely mechanical: they read the same real drift comparison
-`ubx status --drift` already computes and template it into the stack's
-own SDK language, auto-detected, never guessed.
+If nothing drifted, `--sync-overrides` says so and exits with `0`.
+`--from-drift` exits with `1`.
 
 ## See also
 
 - [Overriding Resolved Configuration](/concepts/overrides)
 - [Drift, Adoption & Revert](/concepts/drift)
-- [`ubx status`](/cli-reference/status)
+- [`ubx scan`](/cli-reference/scan)

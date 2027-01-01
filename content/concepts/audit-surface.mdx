@@ -1,64 +1,129 @@
 ---
-title: "The Audit Surface"
-description: "why, blame, verify, and stats: how ubx lets you audit itself."
+title: "Reading the Ledger"
+description: "What your assistant can look up, what you can read in a terminal without one, and how to check whether it was altered."
 ---
 
-Trust in a system that records history isn't worth much if there's no
-real way to interrogate that history. A ledger nobody can actually query
-is just a very reliable-sounding black box.
+The ledger holds every change that went through ubx: what it was, who
+approved it, and what came of it. This page is about getting that out
+again.
 
-## How it works
+## With an assistant
 
-A small set of commands exist purely to answer honest questions about
-your own infrastructure's real history.
+Ask in your own words. The assistant has a [tool](/cli-reference/mcp#look-something-up)
+for each of these:
 
-```bash
-ubx why payments.aws_sqs_queue.pipeline-events
+| You want to know | Tool |
+|---|---|
+| Which resources there are, and which are gone | `stacks` |
+| What a resource looks like, as recorded | `state` |
+| What happened, newest first | `history` |
+| Who approved something, and which change set a value | `why` |
+| Whether somebody changed something outside ubx | `scan` |
+
+`why` also lists every attribute of a resource. `set_by` is the record
+that set it, counted from 0:
+
+```json
+"attributes": [
+  { "path": "queue_name", "value": "acme-orders", "set_by": 1 },
+  {
+    "path": "visibility_timeout",
+    "value": 60,
+    "set_by": 0,
+    "changed_outside_ubx": "ubx did not set this. It was changed outside ubx, and keeping it was approved"
+  }
+]
 ```
 
-Shows a resource's complete history: every proposal that ever touched
-it, and who signed each one.
+## Without an assistant
+
+No command shows the history of a resource, or who approved it. That is
+in the tools only. This is what a terminal has:
+
+- [`ubx verify`](/cli-reference/verify) checks a ledger from start to end.
+- [`ubx scan`](/cli-reference/scan) says whether the live resources still
+  match it, and what differs. A [script](/cli-reference/scan#in-a-script)
+  can use its exit code or `--json`.
+- [`ubx stats`](/cli-reference/stats) counts proposals and says how drift
+  was settled.
+- [`ubx plan`](/cli-reference/plan) shows what your program or intent file
+  would change, with the values before and after.
+
+For everything else, read the files. A ledger in a directory is plain
+JSON. Each proposal is one file in `ledger/proposals`, and each attempt to
+apply one is a file in `ledger/applies`. With
+[jq](https://jqlang.org), this lists what was approved, oldest first:
 
 ```bash
-ubx blame payments.aws_sqs_queue.pipeline-events
+jq -s -r 'sort_by(.acceptance.accepted_at)[] |
+  "\(.acceptance.accepted_at)  \(.id[:12])  \(.kind)  \(.intent.summary)"' \
+  ledger/proposals/*.prop.json
 ```
 
-Per-attribute provenance, not just "this resource changed" but exactly
-which proposal set one specific attribute to its current value.
+```text
+2027-01-01T13:10:23Z  d6a9b1a490f8  settings  Start the shop stack on AWS in Frankfurt
+2027-01-01T13:10:24Z  c3d3f94e8e9f  change  Create the orders queue
+2027-01-01T13:10:35Z  4c7c7a7b5e71  drift_revert  Undo the hand edit
+2027-01-01T13:10:44Z  f6e2980e430c  drift_adopt  Keep the longer timeout
+```
+
+`acceptance` says how it was approved and by whom, and `delta` what it
+changes. A create has all values, and a modify only the ones that differ:
+
+```bash
+jq '.delta.modifies[] | {target, before, after}' ledger/proposals/4c7c7a7b5e71*.prop.json
+```
+
+```json
+{
+  "target": {
+    "stack": "shop",
+    "type": "aws_sqs_queue",
+    "name": "orders"
+  },
+  "before": {
+    "visibility_timeout": 60
+  },
+  "after": {
+    "visibility_timeout": 30
+  }
+}
+```
+
+A proposal in the ledger was approved. Whether it happened is in the apply
+record:
+
+```bash
+jq .summary.outcome ledger/applies/4c7c7a7b5e71*.apply.json
+```
+
+```text
+"applied"
+```
+
+These are good for reading only. If you change one, the chain is broken.
+
+A ledger in a [remote store](/concepts/remote-stores) has the same
+documents as objects in the bucket.
+
+## Check it
 
 ```bash
 ubx verify
 ```
 
-Independent, full-chain verification, covered in its own depth in
+```text
+verify: 5 proposal(s) checked
+chain: intact
+acceptance: 0 re-derived, 5 convenience-tier (local), 0 inconclusive
+```
+
+It computes every hash again and checks every link. It asks no provider,
+and trusts nothing that the ledger says about itself. Run it before
+you rely on what you read in the files. See
 [Hash-Chain Verification](/concepts/verification).
 
-## Why "trust the tool" isn't a real answer
+## See also
 
-A system that asks you to simply believe its own history is real, with
-no way to check any of it yourself, is asking for exactly the kind of
-blind trust this whole design exists to avoid. A real audit surface
-means you never have to just take ubx's word for it.
-
-## What this actually looks like
-
-```bash
-ubx stats
-```
-
-```bash
-signed proposals: 94% of all changes in the last 90 days
-median time-to-decision: 4 minutes
-```
-
-Real metrics, computed from the ledger itself, never asserted from
-outside it. `ubx addresses` rounds this out with a referenceable
-inventory of every address currently in the ledger, useful for authoring
-a cross-stack reference without guessing at another stack's own resource
-names.
-
-## Why it matters
-
-Every real question you'd want to ask about your own infrastructure's
-history, who, what, when, has a command that answers it directly from
-the ledger, not from a dashboard's own separate interpretation of it.
+- [`ubx mcp`](/cli-reference/mcp)
+- [The Ledger](/concepts/ledger)

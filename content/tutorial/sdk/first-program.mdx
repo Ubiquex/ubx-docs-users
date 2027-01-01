@@ -1,82 +1,95 @@
 ---
 title: "Write your first program"
-description: "Import real, published bindings and ship a real resource."
+description: "Describe a queue in Go, and let ubx create it."
 ---
 
-Four real, published repos already exist, one per provider, each with
-all three languages as sibling subdirectories (`sdk/go/`,
-`sdk/typescript/`, `sdk/python/`). This tutorial imports one directly,
-no generation step at all.
+This uses the stack `payments` from
+[Install and begin your first stack](/tutorial/setup/install), and Go. The
+[next page](/tutorial/sdk/cross-language) has the same in TypeScript and
+Python. What each language needs is in
+[Installation & Setup](/tutorial/sdk/install).
 
-## Add the real published repo
+You need an AWS [login](/providers/aws#login) now. An empty queue costs
+nothing.
+
+## Get the bindings
+
+In the directory of the stack:
 
 ```bash
 go mod init payments
-go get github.com/ubiquex/ubx-sdk-aws/sdk/go
+go get github.com/ubiquex/ubx-sdk-aws/sdk/go/v3
 ```
 
-## Write a program
+They know every AWS type, so your editor can complete the attributes.
+
+## Write it
+
+Save this as `create_platform.go`:
 
 ```go
 package main
 
 import (
+	sqs "github.com/ubiquex/ubx-sdk-aws/sdk/go/v3/aws/sqs"
 	ubx "github.com/ubiquex/ubx-sdk-go/runtime"
-	sqs "github.com/ubiquex/ubx-sdk-aws/sdk/go/aws/sqs"
 )
 
 func main() {
 	ubx.Main(ubx.Stack("payments", func() {
-		ubx.Intent(ubx.IntentInfo{Summary: "payments own SQS queue"})
-		ubx.Resource(sqs.Queue, "pipeline-events", sqs.QueueConfig{
-			Name:                    "pipeline-events",
-			MessageRetentionSeconds: 1209600,
+		ubx.Intent(ubx.IntentInfo{Summary: "A queue for orders"})
+		ubx.Resource(sqs.Queue, "orders", sqs.QueueConfig{
+			QueueName:         "acme-orders",
+			VisibilityTimeout: 30,
 		})
 	}))
 }
 ```
 
-Save this as `create_platform.go`. `sqs.Queue` and `sqs.QueueConfig`
-come straight from the real, published `ubx-sdk-aws/sdk/go` repo, real, typed
-bindings, maintained and version-watched automatically.
+The program doesn't say a region or an account. Those are in the
+[settings](/concepts/stack-settings) of the stack.
 
-## Resolve it
+## Plan it
 
 ```bash
 ubx plan create_platform.go
 ```
 
-```bash
+```text
 Plan  payments · from create_platform.go
 
-  + aws_sqs_queue.pipeline-events create
-      message_retention_seconds: 1209600
+A queue for orders
 
-delta: +1 create(s), ~0 change(s), -0 terminate(s)
+  + aws_sqs_queue.orders create
+      queue_name: "acme-orders"
+      visibility_timeout: 30
 
-ubx-proposal: 45f63ce10849...
-next: ubx ship 45f63ce10849...
+delta: +1 ~0 -0
+
+blast radius: +1 ~0 -0
+
+ubx-proposal: 140ec0841f55…
+next: ubx ship 140ec0841f55
 ```
 
 ## Ship it
 
-```bash
-ubx ship 45f63ce10849...
-```
+Take the hash that your plan printed:
 
 ```bash
-  ✓ aws_sqs_queue.pipeline-events : shipped
-1 resource(s), 1 shipped, 0 failed
+ubx ship 140ec0841f55
 ```
 
-## What you just did
+ubx asks once more, and you type `yes`:
 
-You imported real, typed bindings from a real, published repo, the
-compiler checked your program against the exact wire attribute names
-AWS expects, and you never had to generate anything locally.
+```text
+  ✓ payments.aws_sqs_queue.orders: shipped                                            0:05
+
+1 resource(s), 1 shipped, 0 failed, 0 still unknown -- outcome: shipped · total 0:06
+```
 
 ## Next
 
-<Card title="The same pattern, three languages" icon="layer-group" href="/tutorial/sdk/cross-language">
-  Prove Go, TypeScript, and Python resolve to the identical result.
+<Card title="The same in three languages" icon="layer-group" href="/tutorial/sdk/cross-language">
+  Write the queue in TypeScript and Python too.
 </Card>

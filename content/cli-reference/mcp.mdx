@@ -3,21 +3,14 @@ title: "ubx mcp"
 description: "Serve ubx over MCP: read your ledger and propose changes a human approves."
 ---
 
-`ubx mcp` runs the same binary in server mode, serving the Model Context
-Protocol over stdio so an AI assistant can ask real questions about your
-infrastructure directly in conversation, without you first translating
-"who changed this bucket" into the right CLI flags yourself.
+`ubx mcp` gives an AI assistant tools to read your infrastructure and to
+propose changes to it. The assistant starts it by itself and talks to it
+over standard input and output. It speaks the Model Context Protocol
+(MCP).
 
-Nine tools are exposed, in two groups. Four are read-only against your
-ledger and live infrastructure, `why`, `status`, `history`, `scan`, each
-producing the exact same JSON shape the equivalent `--json` CLI flag
-already does.
-
-Five more work on the stacks you start the server to serve with
-`--serve`: `stacks`, `state` and `schema` read them, `plan` proposes a
-change, and `apply` applies one **a human has already approved**. There
-is no tool that approves. Approval happens on a page `ubx mcp` serves on
-your own machine, which no tool can reach.
+If you are new to this, start with
+[Your first approved change](/integrations/mcp). This page is the
+reference.
 
 ## Usage
 
@@ -25,201 +18,849 @@ your own machine, which no tool can reach.
 ubx mcp [flags]
 ```
 
-## Examples
-
-Connecting a client (e.g. Claude Code's own MCP config):
+In your assistant's settings:
 
 ```json
 {
   "mcpServers": {
-    "ubx": { "command": "ubx", "args": ["mcp"] }
+    "ubx": { "command": "ubx", "args": ["mcp", "--serve", "/home/you/stacks/shop"] }
   }
 }
 ```
 
-Serving a stack, so an assistant can propose changes to it:
+When it starts, it prints the address of the approval page to stderr. Most
+assistants keep that in their MCP log:
 
-```json
-{
-  "mcpServers": {
-    "ubx": { "command": "ubx", "args": ["mcp", "--serve", "/home/you/stacks/payments"] }
-  }
-}
+```text
+ubx mcp: approval page at http://127.0.0.1:35057, serving shop
 ```
-
-The server prints where its approval page is to stderr, which most
-clients show in their MCP log:
-
-```bash
-ubx mcp: approval page at http://127.0.0.1:61540, serving payments
-```
-
-Once connected, an assistant can call `ubx_why`, `ubx_status`,
-`ubx_history`, or `ubx_scan` directly, the same real ledger data
-`ubx why`/`ubx status`/`ubx history`/`ubx scan` would show from your own
-terminal.
-
-## Now versus what happened
-
-`ubx_status` and `ubx_history` answer two different questions and it is
-worth knowing which you are asking for.
-
-`ubx_status` reports what your stack tracks **right now**. A resource
-you created and later destroyed is not in it, because it no longer
-exists. That is correct, and it means zero resources does not mean an
-empty ledger: the proposals that created and destroyed it are still
-there permanently.
-
-`ubx_history` reports **what has happened**: every proposal in the
-ledger, newest first, including the ones for resources that are now
-gone. Each entry carries a proposal ID that `ubx_why` takes directly, so
-an assistant can list what happened and then ask for the full detail of
-any one decision.
-
-`ubx_status`'s own response includes `proposals_total` for this reason,
-so an empty result is never ambiguous: zero resources with a nonzero
-`proposals_total` means the stack has history worth reading, not that
-nothing was ever here.
-
-`ubx_history` returns 50 proposals by default (500 maximum), newest
-first, and always reports `total` and `truncated` so a shortened list is
-never mistaken for the whole story.
-
-## Proposing and applying a change
-
-This is the one way an assistant changes infrastructure through ubx, and
-it always passes through you.
-
-1. **`stacks`, `state`, `schema`.** The assistant reads what the stack
-   holds and what its provider accepts. These see only stacks named with
-   `--serve`, by name. A stack the server was not started with does not
-   exist as far as they are concerned.
-2. **`plan`.** The assistant proposes the change. Nothing is changed. It
-   gets back a hash and a link for you:
-
-   ```json
-   {
-     "format": 1,
-     "stack": "payments",
-     "proposal_hash": "8eb618522e4e5a635430933cab8427a06b6924555a7ca6f2d7d8189faca2d56d",
-     "approval_url": "http://127.0.0.1:61540/approve/payments/8eb618522e4e5a635430933cab8427a06b6924555a7ca6f2d7d8189faca2d56d",
-     "blast_radius": { "creates": 1, "modifies": 0, "destroys": 0 },
-     "next": "Nothing has been changed. Ask the human to open http://127.0.0.1:61540/approve/payments/8eb618522e4e5a635430933cab8427a06b6924555a7ca6f2d7d8189faca2d56d in a browser on the machine running ubx, read the change, and approve it there if it is right. You cannot approve it yourself. When they say they have, call apply with stack payments and this proposal_hash.",
-     "render": "ubx-render proposal/v1\n\nproposal        8eb618522e4e..."
-   }
-   ```
-
-3. **`apply`, before you approve,** is refused, and changes nothing:
-
-   ```bash
-   not applied: nobody has approved this change yet, and nothing was changed. Ask the human to open http://127.0.0.1:61540/approve/payments/8eb618522e4e5a635430933cab8427a06b6924555a7ca6f2d7d8189faca2d56d in a browser on the machine running ubx, read the change, and approve it there if it is right. You cannot approve it yourself. Once they say they have, call apply again with the same proposal_hash
-   ```
-
-4. **You open the link and approve.** The page shows the change itself,
-   rendered from the proposal, not the assistant's description of it.
-   The assistant's own summary is there too, under a heading that says
-   it was not checked. A change that destroys anything needs an extra
-   confirmation tick.
-5. **`apply` again,** and the change ships. The response carries the
-   approval:
-
-   ```json
-   {
-     "format": 1,
-     "stack": "payments",
-     "proposal_hash": "8eb618522e4e5a635430933cab8427a06b6924555a7ca6f2d7d8189faca2d56d",
-     "outcome": "applied",
-     "acceptance": {
-       "method": "loopback",
-       "approvers": ["loopback:presence"],
-       "accepted_at": "2026-11-15T19:32:29Z",
-       "rendered_hash": "1ac4295779c75c884e05f168ed6dd80c04961d8dcc1a0c35fc0eeca07733e5bc"
-     }
-   }
-   ```
-
-   Calling `apply` again is safe: a change already applied is reported,
-   not applied twice.
-
-The approval records `loopback:presence`, meaning someone at this machine
-approved, and not who. It also records `rendered_hash`, the hash of the
-exact page you were shown, which the ledger keeps.
-[`ubx verify`](/cli-reference/verify) checks that page against the
-record later.
-
-The page is served only on a loopback address, refuses an approval that
-did not come from the page itself in a browser, and cannot be framed by
-another site. It does not stop a program with a shell on the same
-machine from posting the form, so serve stacks to an assistant in an
-environment where that is not a concern.
 
 ## Flags
 
 <ResponseField name="--serve" type="string">
-  A stack root (a directory holding `.ubx/`, whose `.ubx/config` sets `stack`) that `stacks`, `state`, `schema`, `plan` and `apply` may see. Repeatable. Nothing outside these is visible to them. Without it those five report that nothing is served, and no approval page starts.
+  The stack to serve, by the place of its ledger: a directory, or the address of a [remote store](/concepts/remote-stores). Repeat it for more stacks. No tool sees anything outside the served stacks. An empty directory is [a new stack](#start-a-stack). Without `--serve`, ubx serves the ledger that `UBX_LEDGER` names, or the stack in the directory it was started in, and exits if there is none.
 </ResponseField>
 
 <ResponseField name="--approval-listen" type="string" default="127.0.0.1:0">
-  Where the approval page listens. Must be a loopback IP. Port `0` picks a free port, printed to stderr at startup.
+  Where the approval page listens. It has to be a loopback address. Port `0` picks a free port.
 </ResponseField>
 
-The older tools take the stack to run against as a tool input,
-`ledger_dir`, not as a server-level setting, see below.
+## The tools
 
-## Which stack a call runs against
+| Tool | What it does |
+|---|---|
+| `stacks` | Lists the served stacks and every live resource in each. |
+| `state` | What a stack holds now, from its ledger. |
+| `schema` | The resource types a stack's providers offer, and the names of its secrets. |
+| `why` | Whether something is what a person approved, with the records behind the answer. |
+| `history` | What has happened in a stack, newest first. |
+| `scan` | Reads live infrastructure and compares it with the ledger. |
+| `plan` | Proposes settings, a change, a restore, or what to do about drift. |
+| `apply` | Applies a change that a person has approved. |
 
-`stacks`, `state`, `schema`, `plan` and `apply` run against served
-stacks only, named by `stack`. Every other tool that opens a ledger
-takes an optional `ledger_dir`. It names
-a stack root: the directory holding that stack's `.ubx/` and, once
-anything has been accepted, its `ledger/`. That one directory supplies
-both the ledger the call reads and the `.ubx/config` it runs under, so
-a question about one stack never picks up another stack's provider
-settings or ledger store.
+No tool approves. You do that on a page that `ubx mcp` serves on its own
+machine.
 
-Leave `ledger_dir` out and the stack root is the server process's own
-working directory, exactly like every other `ubx` command. Point your
-MCP client's working directory at a real ledger checkout and an
-assistant gets the same defaults a human sitting there would, without
-naming a path at all.
+The samples on this page come from a run with a stack called `shop` and a
+queue on AWS. Long answers are shortened, and `…` marks where.
 
-Two things an assistant will run into, both deliberate:
+## Start a stack
 
-- **A path that is not a stack root is refused**, with an error naming
-  the path it tried. It is not reported as a stack that happens to
-  track nothing. A directory `ubx init` has run in is a stack root even
-  before you have shipped anything, and correctly reports zero
-  resources.
-- **A leading `~/` is expanded** against the home directory of whoever
-  the server runs as. An assistant writes `~/stacks/payments` because
-  that is how you would write it, and there is no shell in front of an
-  MCP call to expand it. `~someone-else/` is refused rather than
-  guessed at.
+Make an empty directory and serve it. Then tell the assistant what the
+stack is for. It calls `plan` with the first `settings`:
 
-If your MCP client launches the server somewhere unexpected, that
-refusal is what you will see, and the error names the directory it
-used. That is the fix: set the client's working directory, or have the
-assistant pass `ledger_dir` explicitly.
+```json
+{
+  "stack": "shop",
+  "summary": "Start the shop stack on AWS in Frankfurt",
+  "settings": {
+    "providers": { "aws": { "config": { "region": "eu-central-1" } } },
+    "secrets": { "add": ["db_password"] }
+  }
+}
+```
 
-## Notes
+You approve them on the same page as any other change. It lists the
+providers that the stack gets, where they send requests, which variables
+they see, and every setting. Your approval is all there is to it. `apply`
+then only says `recorded`.
 
-`ubx accept`, `ubx ship` and `ubx revert-plan` are all deliberately
-excluded, and no tool approves a proposal. Accepting a proposal is a
-recorded human decision, never something an assistant does on your
-behalf mid-conversation. `apply` ships only what
-the ledger already shows you approved. A sensitive attribute is never returned as real
-material through any of the three ledger tools, only its salted
-fingerprint, the same redaction every other surface in this project
-already applies.
+Before that, no other tool works on the stack, and nothing is in its
+ledger. The stack keeps its name for good.
 
-The five blueprint tools, `draft_ubxfile`, `validate_ubxfile`,
-`build_blueprint`, `list_blueprints` and `describe_blueprint`, were
-removed with blueprints.
+If you start several new stacks at once, say which is which:
+
+```bash
+ubx mcp --serve payments=/home/you/stacks/payments --serve network=/home/you/stacks/network
+```
+
+### Change the settings
+
+The same form changes them later. It has only what changes, and `null`
+takes a provider away:
+
+```json
+{
+  "stack": "shop",
+  "summary": "Work in Ireland from now on",
+  "settings": { "providers": { "aws": { "config": { "region": "eu-west-1" } } } }
+}
+```
+
+They count from the next call on, without a restart.
+[Settings of a stack](/concepts/stack-settings) says what is checked, and
+what can't change.
+
+## Propose a change
+
+`plan` takes the name of the `stack`, a `summary` in a sentence, and
+exactly one of these four:
+
+- `settings`: [what the stack is](#start-a-stack).
+- `change`: a change that the assistant writes out.
+- `restore`: back to what the stack was at an earlier proposal.
+- `reconcile`: what to do about one resource that somebody changed outside
+  ubx.
+
+A change looks like this:
+
+```json
+{
+  "stack": "shop",
+  "summary": "Create the orders queue",
+  "change": {
+    "resources": [
+      {
+        "type": "aws_sqs_queue",
+        "name": "orders",
+        "op": "create",
+        "config": {
+          "queue_name": "acme-orders",
+          "visibility_timeout": 30,
+          "tags": [{ "key": "env", "value": "staging" }, { "key": "owner", "value": "payments" }]
+        }
+      }
+    ]
+  }
+}
+```
+
+`op` is `create` or `modify`. To destroy something, `change` takes a list
+of addresses in `destroys`. Nothing is destroyed because it was left out.
+
+A value that a later change leaves out stays as it is. The page lists such
+values. `null` takes one out.
+
+Some values can only be set when a resource is created. A plan that changes
+one is refused:
+
+```text
+plan: nothing was planned: shop.aws_sqs_queue.orders can't be changed at queue_name: the
+  provider can only set that when it creates the resource. To have it all the same, plan the
+  destroy of the resource, and after that is applied, plan the create. Those are two
+  approvals, and what is in the resource is lost
+```
+
+A value can come from another resource. `$ref` takes one from the same
+stack, and `$cross` from another stack that is served:
+
+```json
+{ "redrive_policy": { "deadLetterTargetArn": { "$ref": { "to": "shop.aws_sqs_queue.dead-letters.arn" } }, "maxReceiveCount": 5 } }
+```
+
+```json
+{ "deadLetterTargetArn": { "$cross": { "ledger_dir": "/srv/ubx/messaging", "to": "messaging.aws_sqs_queue.dead-letters.arn" } } }
+```
+
+Anything that looks like one of these and isn't written this way is
+refused, and the answer has the right form:
+
+```text
+plan: resolve: malformed reference: shop.aws_sqs_queue.orders:
+  redrive_policy.deadLetterTargetArn: ubx can't read this $ref: it has to be an object with
+  "to" in it. Write {"$ref": {"to": "shop.aws_sqs_queue.dead-letters.arn"}}
+```
+
+The `$ref` of an OpenAPI or JSON Schema document, such as
+`"#/components/schemas/Pet"`, isn't touched.
+
+### Put a reference into a text
+
+Sometimes the value of another resource is only a part of a text. `$join`
+takes a list of texts and references, and puts them together. Here a
+private bucket lets one CloudFront distribution read it. The policy needs
+the ARN of the distribution, and the ID at its end isn't known before the
+distribution is there:
+
+```json
+{
+  "type": "aws_s3_bucket_policy",
+  "name": "website",
+  "op": "create",
+  "config": {
+    "bucket": "acme-website",
+    "policy_document": {
+      "Version": "2012-10-17",
+      "Statement": [{
+        "Effect": "Allow",
+        "Principal": { "Service": "cloudfront.amazonaws.com" },
+        "Action": "s3:GetObject",
+        "Resource": "arn:aws:s3:::acme-website/*",
+        "Condition": {
+          "StringEquals": {
+            "AWS:SourceArn": {
+              "$join": [
+                "arn:aws:cloudfront::481203957716:distribution/",
+                { "$ref": { "to": "shop.aws_cloud_front_distribution.website.id" } }
+              ]
+            }
+          }
+        }
+      }]
+    }
+  }
+}
+```
+
+The bucket, the distribution and the policy can all be in one plan, with
+one approval. ubx makes the distribution first, and then fills in the text.
+If the value is known already, the page shows the finished text.
+
+`$join` takes texts, `$ref` and `$cross`. It doesn't take a secret, because
+the secret could then be read in the text.
+
+ubx has no templates. A reference in the middle of a text, such as
+`${...}`, is refused if it names a resource of the stack, and the answer
+has the right form:
+
+```text
+plan: resolve: malformed reference: shop.aws_s3_bucket_policy.website:
+  policy_document.Statement.0.Condition.StringEquals.AWS:SourceArn: a reference in the middle of
+  a text stays as it is, because ubx has no templates. Write {"$join": ["<text>", {"$ref":
+  {"to": "shop.aws_cloud_front_distribution.website.id"}}, "<text>"]}. …
+```
+
+A [program](/concepts/sdk-depth) in Go, TypeScript or Python can't do this
+yet.
+
+The answer to a plan:
+
+```json
+{
+  "format": 1,
+  "stack": "shop",
+  "proposal_hash": "c3d3f94e8e9f7a67114089b2b48019945de999bd8e6d70865afb01940a5235f2",
+  "kind": "change",
+  "approval_url": "http://127.0.0.1:35057/approve/shop/c3d3f94e8e9f7a67114089b2b48019945de999bd8e6d70865afb01940a5235f2",
+  "blast_radius": { "creates": 1, "modifies": 0, "destroys": 0 },
+  "next": "The plan is waiting for approval in this server, and is lost if the server stops before then. …",
+  "render": "ubx-render proposal/v1 …"
+}
+```
+
+`render` is exactly what the approval page will show you. `next` tells the
+assistant what to do: give you the link, and then call `apply`, which has
+the page opened for you [if your client can do that](#apply).
+
+Nothing has changed at this point, and nothing is in the ledger. Up to 20
+plans of a stack can wait at the same time. One more drops the oldest.
+
+## Approve or decline
+
+Open the link in a browser on the machine that runs ubx, or
+[through a tunnel](/integrations/mcp-remote). The page shows the change:
+
+```text
+This change creates 1, modifies 0 and destroys 0 resource(s).
+
+== WHERE THIS HAPPENS (1) ==
+
+These are the providers that it goes through, with what the stack's settings are for each.
+  ubx does not apply it with other ones.
+A resource can say something else for itself, such as another region. That is one of its
+  attributes below.
+
+ubiquex/aws 5.0.0, region eu-central-1
+
+== CREATE (1) ==
+
++ create shop.aws_sqs_queue.orders
+    config.queue_name = "acme-orders"
+    config.tags[0].key = "env"
+    config.tags[0].value = "staging"
+    config.tags[1].key = "owner"
+    config.tags[1].value = "payments"
+    config.visibility_timeout = 30
+    provider.schema = "ubiquex/aws"
+    provider.source = "aws"
+    provider.version = "5.0.0"
+
+== THE AUTHOR'S ACCOUNT, NOT CHECKED ==
+
+The author of this proposal wrote everything in this section.
+Nothing here was checked against the change above.
+
+intent.summary = "Create the orders queue"
+```
+
+For a modified resource the page shows each value before and after. If
+something changes inside a list, it says first what that is. Here the image
+of a container in a Kubernetes deployment changes:
+
+```text
+~ modify web.kubernetes_apps_deployment.web
+    spec.template.spec.containers
+      what changes in it:
+        spec.template.spec.containers.0.image: "nginx:1.27" -> "nginx:1.28"
+      before  [{"args":null,"command":null,"env":null,"env_from":null,"image":"nginx:1.27", …
+      after   [{"args":null,"command":null,"env":null,"env_from":null,"image":"nginx:1.28", …
+```
+
+If the change destroys anything, you have to tick a box that says how many
+resources that is.
+
+**Approve this change** records your approval in the ledger, together with
+the page as you saw it. [`ubx verify`](/cli-reference/verify) checks that
+page against the record later. The approval says `loopback:presence`:
+someone at this machine approved. It doesn't say who.
+
+**Decline** ends the plan. It can't be approved any more, and the ledger
+gets no record of it. If you wrote a reason, the assistant gets it.
+
+The page offers only plans that this running server made. If the server
+stops, waiting plans are lost, and an old link says so:
+
+```text
+No such plan
+```
+
+Plans that you made with the command line are not on this page. Accept
+those with [`ubx ship`](/cli-reference/ship) or
+[`ubx accept`](/cli-reference/accept).
+
+## Apply
+
+`apply` takes the `stack` and the `proposal_hash`. The assistant calls it
+right after it gave you the link. The call then waits up to 45 seconds for
+your answer.
+
+**Nobody has opened the page yet.** If your client can open links for an
+MCP server, it asks you whether to open the page. The question has the name
+of the stack and the first 200 characters of the plan's summary, which the
+assistant wrote. Your answer to it approves nothing and declines nothing.
+If you say no, `apply` stops waiting, and the plan stays where it is.
+
+If your client can't open links, the first `apply` doesn't wait. It tells
+the assistant to give you the link and to call again:
+
+```text
+not applied: nobody has opened the approval page yet, and this client can't open it for the
+  human, so this call does not wait. Nothing was approved, declined or changed, and the plan
+  is still waiting. Write this link in your message to the human now, and say what the change
+  does: http://127.0.0.1:35057/approve/shop/c3d3f94e8e9f7a67114089b2b48019945de999bd8e6d70865afb01940a5235f2. …
+```
+
+**You approve.** The change is applied at once:
+
+```json
+{
+  "format": 1,
+  "stack": "shop",
+  "proposal_hash": "c3d3f94e8e9f7a67114089b2b48019945de999bd8e6d70865afb01940a5235f2",
+  "outcome": "applied",
+  "acceptance": {
+    "method": "loopback",
+    "approvers": ["loopback:presence"],
+    "accepted_at": "2027-01-01T13:10:24Z",
+    "rendered_hash": "7502e24d4da59880fff914809b061e21e56baaadfe788a526a08aa2b0ab2c9f7"
+  },
+  "apply_record": { … }
+}
+```
+
+`apply_record` is what the ledger keeps about the run: every step of every
+resource, and what the provider returned.
+
+**You decline.** Nothing is changed:
+
+```text
+not applied: the human declined this change on the approval page. Nothing was changed, and
+  this plan can no longer be approved. Talk to them about what they want before you call
+  plan again. The reason they gave: Not before Monday. We are in a freeze.
+```
+
+**You don't answer in time.** Nothing is changed, and the assistant can
+call `apply` again to go on waiting. After three such calls it should stop
+and ask you:
+
+```text
+not applied: nobody has approved this change yet, and nothing was changed. This call waits
+  up to 45 seconds for an answer, and none came. …
+```
+
+`outcome` is one of these:
+
+| Outcome | Meaning |
+|---|---|
+| `applied` | All of it happened. |
+| `partially_applied` | Some of it happened. |
+| `failed` | The provider was asked, and nothing is known to have changed. |
+| `refused` | ubx stopped before it changed anything. |
+| `already_applied` | It was applied before, and nothing was done this time. |
+| `recorded` | There was nothing to apply. The approval wrote it down. |
+
+If the settings of the stack have another version of a provider by now, or
+another region or account for it, `apply` refuses:
+
+```text
+not applied: proposal 6eb37fa0d4d0afa7d833c0206c849eada297680cc9a060dcc8748ee85c2af74e: the
+  stack has other settings for a provider than this proposal says: region of provider "aws"
+  is not what it was when this was planned and approved. Plan the change again and have that
+  approved, or set it back
+```
+
+It is safe to call `apply` again. What is done is not done twice, and a
+partly applied change goes on with the rest.
+
+### How long it takes
+
+An apply takes as long as the provider needs. A database can take most of
+an hour. ubx gives up on a single change after three hours, and its result
+is then unknown.
+
+One apply of a stack runs at a time. If the assistant calls again for a
+change that is still being applied, the call waits. Anything else is
+refused until the first is done. Here it was `ubx ship` in a terminal:
+
+```text
+not applied: another apply of this stack is running (process 26754 on vm). This call changed
+  nothing. It is not one of this server's, so what it is doing is not known here. It can take
+  long, if it is creating something that does. …
+```
+
+If the ledger is in a [remote store](/concepts/remote-stores), this only
+holds within one server. Two servers on two machines could apply the same
+stack at once, so don't let them.
+
+### If you cancel, or close the assistant
+
+If you cancel a running `apply`, ubx finishes every change that it has
+sent to the provider, and writes down the result. It starts nothing else.
+The next `apply` goes on with the rest.
+
+Closing the assistant is worse. Many assistants stop the server about four
+seconds after they close. A create that was running then has an unknown
+result, and `apply` will not repeat it:
+
+```text
+not applied: proposal 1e755ebef321279e6e153299318a47b76e0e40c20c385c2e749871a3d27778cf
+  cannot be applied again, and this call changed nothing. slow.aws_sqs_queue.refunds may
+  exist: the provider was asked to create it, and nobody knows whether that went through. Ask
+  the human to look at the provider and find out whether it is there. …
+```
+
+[A create with an unknown result](/concepts/executor#a-create-with-an-unknown-result)
+says what to do.
+
+## Destroy something
+
+The assistant names the addresses in `destroys`:
+
+```json
+{
+  "stack": "shop",
+  "summary": "Remove both",
+  "change": { "destroys": ["shop.aws_sqs_queue.orders", "shop.aws_sqs_queue.dead-letters"] }
+}
+```
+
+The page shows what is about to go, as the ledger has it:
+
+```text
+This change creates 0, modifies 0 and destroys 2 resource(s).
+
+== DESTROY (2) ==
+
+- destroy shop.aws_sqs_queue.dead-letters
+    No other stack was checked for anything that depends on this resource. If one does, this
+      destroy breaks it.
+    depends_on[0] = "shop.aws_sqs_queue.orders"
+    provider.schema = "ubiquex/aws"
+    provider.source = "aws"
+    provider.version = "5.0.0"
+    state.arn = "arn:aws:sqs:eu-central-1:481203957716:acme-orders-dead"
+    …
+```
+
+You tick the box, and then approve. ubx checks other stacks if you
+[name them in the settings](/concepts/orphan-protection).
+
+### When a destroy is refused
+
+ubx looks at every resource once more before it destroys anything. It
+refuses in these cases:
+
+- **Something still needs the resource.** `plan` refuses and names what it
+  is. Destroy that too, or change it in the same plan:
+
+  ```text
+  plan: resolve: destroy target is still referenced by a resource this proposal does not
+    also destroy or update: shop.aws_sqs_queue.dead-letters is still referenced by
+    shop.aws_sqs_queue.orders (redrive_policy.deadLetterTargetArn), which this proposal does
+    not also destroy or update
+  ```
+
+- **The resource changed after the plan was made.** `apply` answers with
+  `refused`, and `note` says what to do. First have the ledger record what
+  is there now, with `reconcile`. Then plan the destroy again.
+
+## Go back to an earlier state
+
+`restore` takes the stack back to what its ledger had at an earlier
+proposal. The assistant finds the ID with `history`:
+
+```json
+{
+  "stack": "shop",
+  "summary": "Back to the start",
+  "restore": { "to": "c3d3f94e8e9f7a67114089b2b48019945de999bd8e6d70865afb01940a5235f2" }
+}
+```
+
+What was there then and is gone is created. What differs is modified. What
+was added since is **destroyed**. The page says what it is:
+
+```text
+This change creates 0, modifies 1 and destroys 1 resource(s).
+
+== MODIFY (1) ==
+
+~ modify shop.aws_sqs_queue.orders
+    redrive_policy
+      before  {"deadLetterTargetArn":"arn:aws:sqs:eu-central-1:481203957716:acme-orders-dead","maxReceiveCount":5}
+      after   (not set)
+    visibility_timeout
+      before  90
+      after   30
+…
+== DESTROY (1) ==
+
+- destroy shop.aws_sqs_queue.dead-letters
+…
+```
+
+It brings back the resources and their settings, never the data that was
+in them.
+
+A restore doesn't look at the live resources. If somebody changed one by
+hand, `apply` refuses to touch it. Have the assistant
+[scan](#find-and-settle-drift) first if you are not sure.
+
+The proposal that `to` names counts as part of the earlier state. Changes
+that failed or were never applied don't count.
+
+### What can't come back as it was
+
+- **Passwords.** The ledger has the name of a [secret](/concepts/secrets)
+  and never its value. ubx sends the value that the name has now. If the
+  ledger has no name, or the stack no longer has it, the restore is
+  refused and lists every such attribute.
+- **IDs.** A resource that is created again gets a new ID. ubx puts the
+  new one wherever the ledger recorded that the value came from that
+  resource. An ID that somebody typed by hand stays as it is.
+- **Values the provider chose.** If no change ever set an attribute, ubx
+  doesn't put it back, and says so in the plan.
+- **Settings.** A restore doesn't change the settings of the stack.
+
+Two resources that each wait for the other can't be restored in one plan.
+ubx refuses and names them.
+
+### Without an assistant
+
+No command does a restore, and none shows earlier values. They are in
+[the files of the ledger](/concepts/audit-surface#without-an-assistant). Put
+them in your program or intent file, and plan that with
+[`ubx plan`](/cli-reference/plan).
+
+The file of a create has all values. The file of a later change has only
+what it changed, with the values before and after. So go back from the
+newest one to the state you want.
+
+## Find and settle drift
+
+`scan` reads the live resources of a stack, or one of them, and compares
+them with the ledger:
+
+```json
+{
+  "address": "shop.aws_sqs_queue.orders",
+  "status": "drifted",
+  "diff": [{ "path": "visibility_timeout", "before": 30, "after": 60 }],
+  "attribution": {
+    "result": "not_read",
+    "detail": "AWS CloudTrail could not be read, because the lookup failed: …",
+    "audit_log": "AWS CloudTrail"
+  }
+}
+```
+
+| Status | Meaning |
+|---|---|
+| `clean` | What the provider returned matches the ledger. |
+| `drifted` | It doesn't. `diff` has the difference, and `attribution` who did it, if an audit log says so. |
+| `not_found` | Nothing is there. |
+| `unmanaged` | It is there, and the ledger doesn't hold it. |
+| `unreadable` | It could not be read, and why. |
+
+A resource can also have these:
+
+- `server_set` names attributes that have another value now and that only
+  the cloud can set, such as an `etag` or a count. That is no drift. Nobody
+  has to have done anything, and there is nothing to settle.
+- `made_anew` says that this is another thing under the same name. See
+  [Made again under the same name](/concepts/drift#made-again-under-the-same-name).
+
+`not_found` is certain for ubx's own providers. For
+[one of Terraform's](/providers/terraform#what-is-different) that is gone,
+the answer can be `unreadable` too.
+
+To look at something that the ledger doesn't know, the assistant gives its
+`type`, a `name`, and a `lookup` with what identifies it. What that is
+differs from type to type:
+
+```json
+{
+  "stack": "shop",
+  "type": "aws_sqs_queue",
+  "name": "refunds",
+  "lookup": "{\"queue_url\": \"https://sqs.eu-central-1.amazonaws.com/481203957716/acme-refunds\"}"
+}
+```
+
+If a key in the `lookup` is wrong or missing, the answer names
+[the right ones](/cli-reference/scan#take-over-a-resource).
+
+A provider doesn't return everything. `not_known` lists sensitive
+attributes that it returned no value for. They may have changed, and
+`clean` doesn't cover them.
+
+`scan` changes nothing. To settle a difference, the assistant calls `plan`
+with `reconcile`, the address and an action:
+
+```json
+{
+  "stack": "shop",
+  "summary": "Undo the hand edit",
+  "reconcile": { "address": "shop.aws_sqs_queue.orders", "action": "undo" }
+}
+```
+
+**`undo`** puts back what the ledger recorded, and overwrites what
+somebody changed. It happens when the plan is applied:
+
+```text
+~ undo shop.aws_sqs_queue.orders
+    What the ledger recorded wins: applying this puts it back, and overwrites what somebody
+      changed outside ubx.
+    visibility_timeout: recorded 30, live 60
+```
+
+**`keep`** has the ledger record what is there now. Your approval does
+that. The resource is not touched, and `apply` only says so, with the
+outcome `recorded`:
+
+```text
+= keep shop.aws_sqs_queue.orders
+    What is there now wins: the ledger records it. The resource is not touched, and nothing
+      has to be applied.
+    visibility_timeout: recorded 30, live 90
+```
+
+If a resource is gone, `keep` records that it is gone. This one does need
+`apply`, which looks once more and destroys nothing. `undo` can't bring a
+resource back. Record it as gone first, and then plan a restore or a new
+create.
+
+No tool takes over a resource that the ledger has never seen. You do that
+with [`ubx scan`](/cli-reference/scan) and
+[`ubx accept`](/cli-reference/accept).
+
+## Secrets
+
+An assistant never gets or sends a password. The settings of a stack have
+the names of its secrets, and a change uses a name:
+
+```json
+{ "password": { "$secret": { "name": "db_password" } } }
+```
+
+`schema` lists the names, and the assistant can propose a new one in the
+settings. A value typed into a sensitive attribute is refused, and not
+repeated:
+
+```text
+plan: resolve: a value is written into a sensitive attribute: shop.aws_rds_dbinstance.main:
+  master_user_password: the value is not repeated here, and it must not be sent again. Refer
+  to a secret by the name that the stack's settings name: {"$secret": {"name":
+  "db_password"}}. The stack's settings name: db_password
+```
+
+A secret can't go into an environment variable, and a password that the
+cloud has made can't go to another resource.
+[What to do instead](/concepts/secrets#an-environment-variable-is-an-ordinary-value).
+
+ubx reads the value from its own environment when it applies the change,
+here from `UBX_SECRET_DB_PASSWORD`. If it has none, `plan` already says so in `secrets_not_set`. Set the
+variable and restart the server. [Secrets](/concepts/secrets) has the
+whole story.
+
+## Look something up
+
+### What is there now, and what happened
+
+`state` lists what a stack holds now. With an `address`, it gives every
+recorded attribute of that resource. A resource that was destroyed is not
+in it.
+
+Without an `address`, it also has the `settings` of the stack.
+
+With an `address`, `provider` is the one that the ledger recorded with the
+last change approved for that resource:
+
+```json
+"provider": { "source": "aws", "version": "5.0.0", "schema": "ubiquex/aws" }
+```
+
+The settings can have another version by now.
+
+`history` lists what happened, newest first, resources that are gone
+included:
+
+```json
+{
+  "id": "4c7c7a7b5e7190fc2f45e40137560100acd543718637d765096fe6ddb1f9d660",
+  "kind": "drift_revert",
+  "summary": "Undo the hand edit",
+  "outcome": "applied",
+  "apply_finished_at": "2027-01-01T13:10:41Z",
+  "resources": [
+    { "address": "shop.aws_sqs_queue.orders", "op": "modify", "outcome": "applied" }
+  ],
+  "resolved_at": "2027-01-01T13:10:34Z",
+  "creates": 0,
+  "changes": 1,
+  "terminates": 0,
+  "accepted": true,
+  "accepted_at": "2027-01-01T13:10:35Z",
+  "accepted_by": ["loopback:presence"],
+  "accepted_via": "loopback"
+}
+```
+
+An entry is something that was approved. Whether it happened is in
+`outcome`. You get 50 entries unless the assistant asks for more, up to
+500. `total` counts all of them, and `before` gets older ones.
+
+### Which resource types there are
+
+`schema` takes a `search`, and answers with the types that fit best. It
+knows what people call things, so `message queue`, `open a port` and
+`postgres database` all find something. With a `type`, it lists the attributes: which are required, which
+can change, and what the provider says about them. A large provider has too
+many types for one answer. AWS has 1855.
+
+ubx's own providers have
+[no data sources](/providers/index#no-data-sources).
+
+If a provider of the stack can't be loaded, `schema` names it in
+`not_loaded`, with the reason. [The others go on
+working](/concepts/multi-provider#if-one-cant-be-loaded).
+
+### Who approved it
+
+`why` takes a `subject`, which is an address or a proposal ID. It starts
+with a verdict:
+
+```json
+{
+  "format": 1,
+  "stack": "shop",
+  "subject": { "address": "shop.aws_sqs_queue.orders" },
+  "verdict": "approved",
+  "verdict_detail": "this was changed outside ubx, and not by it. What the verdict is about is keeping it: approved by loopback:presence via loopback; the stored render is intact and is exactly what this proposal renders to; it attests presence at the machine, not identity",
+  "chain_intact": true,
+  "records": [ … ]
+}
+```
+
+| Verdict | Meaning |
+|---|---|
+| `approved` | Someone approved this, and the stored page still matches the change. |
+| `not_reverifiable` | Someone approved it, but the ledger can't prove it again, as with `ubx accept`. |
+| `failed` | The record doesn't hold, or the ledger was altered. |
+| `unapproved` | Nobody approved it. |
+| `pending` | A plan that waits for you. |
+| `declined` | A plan that you declined. |
+
+`records` are the proposals behind the answer, newest first. Each lists
+what it changed, with the values before and after:
+
+```json
+"changes": [
+  {
+    "address": "shop.aws_sqs_queue.orders",
+    "op": "modify",
+    "outcome": "recorded",
+    "attributes": [
+      { "path": "visibility_timeout", "before": 30, "after": 90 }
+    ]
+  }
+],
+"other_resources": 0
+```
+
+`other_resources` counts what else that proposal changed. An attribute
+that somebody changed by hand and you kept says `changed_outside_ubx`.
+
+Long answers are cut, and say what is missing in `attributes_omitted`,
+`steps_omitted` and `records_omitted`. The assistant gets the rest by
+asking for that proposal ID, with the `address` if it wants one resource.
+
+## Which stack a call uses
+
+Every call names a stack, the way `stacks` lists it. No tool takes a path.
+The providers are those in the settings that somebody approved.
+
+ubx refuses to start in some cases, and says why:
+
+- **No stack is there.** You gave no `--serve`, and the directory it was
+  started in has none. Or the directory in `--serve` doesn't exist. For a
+  new stack, make it first.
+- **Nobody knows which is which.** You serve two empty directories without
+  a name.
+- **The name is another one.** `--serve other=/srv/ubx/payments` doesn't
+  start if the stack there is called `payments`.
+- **The same ledger is there twice.**
+
+A leading `~/` in `--serve` is your home directory, also when no shell is
+there to expand it.
+
+## What the page protects against
+
+The page listens on a loopback address only. It refuses an approval that
+didn't come from the page itself, and other sites can't put it in a frame.
+
+It asks for no login. A program that can run commands on the same machine
+can send the form too. If that worries you, don't give the assistant a
+shell on the machine where ubx runs.
 
 ## See also
 
+- [Your first approved change](/integrations/mcp)
+- [Run ubx on a remote machine](/integrations/mcp-remote)
 - [MCP Server](/concepts/mcp-server)
+- [Settings of a stack](/concepts/stack-settings)
+- [Secrets](/concepts/secrets)
+- [Drift](/concepts/drift)
+- [Known limits](/concepts/known-limits)
 - [`ubx verify`](/cli-reference/verify)
-- [`ubx why`](/cli-reference/why)
-- [`ubx status`](/cli-reference/status)
-- [`ubx scan`](/cli-reference/scan)

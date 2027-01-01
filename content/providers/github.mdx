@@ -1,0 +1,77 @@
+---
+title: "GitHub"
+description: "Settings, login and the most used types of ubiquex/github."
+order: 6
+---
+
+```bash
+ubx init --name repos --provider ubiquex/github --set owner=acme
+```
+
+For a GitHub Enterprise, say where it is:
+
+```bash
+ubx init --name repos --provider ubiquex/github \
+  --set owner=acme --set server=https://github.acme.example
+```
+
+## Settings
+
+| Setting | Needed | What it is |
+|---|---|---|
+| `owner` | yes | The organization or the user that new resources belong to. It is the first part of a repository's address. |
+| `server` | no | The address of a GitHub Enterprise, such as `github.example.com` or `example.ghe.com`. Without it, that is `github.com`. |
+
+`server` can't change while the stack has resources of GitHub. One resource
+can belong to another owner. A repository has the attribute `owner_path` for
+that.
+
+## Login
+
+For `github.com` and for `ghe.com`, ubx looks in this order:
+
+1. `GH_TOKEN`
+2. `GITHUB_TOKEN`
+3. The login of the GitHub command line, `gh`.
+
+For a GitHub Enterprise Server, one that you run yourself:
+
+1. `GH_ENTERPRISE_TOKEN`
+2. `GITHUB_ENTERPRISE_TOKEN`
+3. The login of `gh` for that server.
+
+**A `GITHUB_TOKEN` is never sent to a GitHub Enterprise Server.** It is a
+login for `github.com`, and that server may belong to somebody else.
+
+If there is none, a call says what to do:
+
+```text
+no login for GitHub: GH_TOKEN and GITHUB_TOKEN aren't set, and there is no program gh. Run
+  `gh auth login`, or set GH_TOKEN. For a GitHub Enterprise Server run `gh auth login
+  --hostname <server>`, or set GH_ENTERPRISE_TOKEN
+```
+
+The token needs the rights for what you change. A missing one shows as a
+refusal by GitHub when the change is applied.
+
+## Find a type
+
+Ask your assistant in your own words, such as "protect the main branch". It looks that up with
+its `schema` tool. These are the types that people use most:
+
+| You want | Type |
+|---|---|
+| A repository | `github_repository` |
+| Protection for a branch | `github_repository_ruleset` |
+| A team | `github_team` |
+| Access of a team to a repository | `github_team_repository` |
+| A member of the organization | `github_organization_membership` |
+| A secret for workflows | `github_actions_secret` |
+| A variable for workflows | `github_actions_variable` |
+| An environment, such as staging | `github_environment` |
+| A webhook | `github_repository_webhook` |
+
+A type is named after the thing. An assistant finds the others, and the
+attributes of each.
+
+[Known limits](/concepts/known-limits) says what ubx can't do yet.

@@ -1,212 +1,84 @@
 ---
 title: "Keeping provider versions current"
 group: "Other"
-description: "A real GitHub Actions workflow that detects, bumps, and verifies a stack's own pinned Terraform provider version -- Dependabot, but for [thirdparty_providers]"
+description: "A workflow that tells you when one of Terraform's providers has a newer version."
 ---
 
-`.ubx/config`'s own `[thirdparty_providers]` table pins a real, specific provider
-version -- deliberately never "latest" (reproducibility: a proposal's
-provider version is part of what was reviewed). That pin doesn't move on
-its own, by design. This guide covers the automation that watches it for
-you: a scheduled GitHub Actions workflow that detects a newer real
-release, opens a PR bumping the pin, and -- the real value-add over a
-blind version bump -- runs a real `ubx plan` against the bumped version
-first, so a provider-side breaking change surfaces in the PR itself,
-never after merge.
+A stack stays on the exact version of a provider that is in its
+[settings](/concepts/stack-settings). It never moves by itself. This page
+has a GitHub Actions workflow that looks once a week whether there is a
+newer one, and opens an issue.
 
-<Note>
-  **Not the same thing as [`ubx sdk gen`](/cli-reference/sdk)'s own
-  bindings automation.** This project's own real, live `ubx-sdk-*`
-  repos (one combined repo per provider -- AWS, Google, Azure,
-  Kubernetes -- each with Go/TypeScript/Python as sibling
-  subdirectories) already have a version-watch workflow of
-  their own, keeping GENERATED SDK BINDINGS current against the latest
-  provider schema. This guide is the user-facing counterpart: keeping
-  the actual provider BINARY VERSION a stack's own `.ubx/config` pins
-  current, in *your* infrastructure repo, not a bindings repo `ubx`
-  itself publishes.
-</Note>
-
-<Note>
-  This guide covers one specific, self-contained workflow: provider
-  version-pin watching. Read this page on its own; it doesn't assume or
-  depend on any other.
-</Note>
+It is for [Terraform's providers](/providers/terraform) only.
+[`ubx providers check`](/cli-reference/providers), which it uses, doesn't
+look at ubx's own.
 
 ## The workflow
 
-Add `.github/workflows/provider-version-watch.yml` to your own
-infrastructure repo:
+Save this in the repository of the stack, as
+`.github/workflows/provider-versions.yml`. If the ledger isn't at the top
+of the repository, set `UBX_LEDGER` to its directory:
 
-```yaml .github/workflows/provider-version-watch.yml
-name: provider-version-watch
+```yaml
+name: provider-versions
 
 on:
   schedule:
-    - cron: "0 6 * * 1" # every Monday, 06:00 UTC
-  workflow_dispatch: {}
+    - cron: "17 6 * * 1" # Mondays, 06:17 UTC
+  workflow_dispatch:
 
 permissions:
-  contents: write
-  pull-requests: write
+  contents: read
+  issues: write
 
 jobs:
-  check-and-verify:
+  check:
     runs-on: ubuntu-latest
+    env:
+      UBX_LEDGER: .
     steps:
-      - name: Check out this stack's own repo
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
 
       - name: Install ubx
         run: |
-          set -euo pipefail
-          # Replace with however you distribute ubx internally -- a
-          # release binary download, a container image, etc. This step
-          # only needs `ubx` on PATH by the time it finishes.
+          curl -sSLO https://github.com/Ubiquex/ubiquex/releases/download/v0.1.0/ubx_0.1.0_linux_amd64.tar.gz
+          curl -sSLO https://github.com/Ubiquex/ubiquex/releases/download/v0.1.0/checksums.txt
+          sha256sum --ignore-missing -c checksums.txt
+          tar xzf ubx_0.1.0_linux_amd64.tar.gz -C "$RUNNER_TEMP" ubx
 
-      - name: Check for a newer pinned provider version
-        id: check
-        run: |
-          set -euo pipefail
-          set +e
-          ubx providers check
-          code=$?
-          set -e
-          if [ "$code" -eq 0 ]; then
-            echo "newer=false" >> "$GITHUB_OUTPUT"
-          elif [ "$code" -eq 1 ]; then
-            echo "newer=true" >> "$GITHUB_OUTPUT"
-          else
-            exit "$code"
-          fi
-
-      - name: Bump the pin
-        if: steps.check.outputs.newer == 'true'
-        run: |
-          # GitHub Actions invokes every `run:` step as `bash -e {0}` --
-          # `set -e` is already active before this script's first line,
-          # so an explicit `set +e` is required to actually tolerate the
-          # expected exit 1 below (merely not writing your own `set -e`
-          # does NOT disable the outer invocation's).
-          set +e
-          ubx providers check --write | tee "$RUNNER_TEMP/bump-report.txt"
-          code=${PIPESTATUS[0]}
-          set -e
-          # Exit 1 here means "found and wrote a newer version" -- the
-          # expected, successful outcome for this step. Anything else is
-          # a real error.
-          [ "$code" -eq 1 ]
-
-      - name: Verify the stack still resolves cleanly against the bumped version
-        id: verify
-        if: steps.check.outputs.newer == 'true'
-        run: |
-          set +e
-          # Bare `ubx plan` (no args) auto-detects a single .ts/.go/.py
-          # SDK program -- name your own hand-written ubx:intent/v1 file
-          # explicitly instead (`ubx plan intent.json ...`) if that's
-          # what your repo actually has; auto-detection does not cover
-          # it (confirmed live -- see the Note below).
-          ubx plan --ledger-dir . > "$RUNNER_TEMP/verify-report.txt" 2>&1
-          echo "exit_code=$?" >> "$GITHUB_OUTPUT"
-
-      - name: Open PR
-        if: steps.check.outputs.newer == 'true'
+      - name: Look for newer versions
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
         run: |
-          set -euo pipefail
-          git config user.name "ubx-bot"
-          git config user.email "actions@users.noreply.github.com"
-          branch="provider-bump/$(date +%s)"
-          git checkout -b "$branch"
-          git add -A
-          git commit -m "providers: bump pinned version(s)"
-          git push origin "$branch" --force
-
-          if [ "${{ steps.verify.outputs.exit_code }}" = "0" ]; then
-            status="Resolved cleanly against the bumped version(s)."
-          else
-            status="FAILED against the bumped version(s) -- do not merge without investigating."
-          fi
-          { echo "## Version check"; echo '```'; cat "$RUNNER_TEMP/bump-report.txt"; echo '```'
-            echo "## Verification"; echo "$status"; echo '```'; cat "$RUNNER_TEMP/verify-report.txt"; echo '```'
-          } > "$RUNNER_TEMP/pr-body.txt"
-          gh pr create --title "providers: check for a newer pinned version" \
-            --body-file "$RUNNER_TEMP/pr-body.txt" --base main --head "$branch"
+          code=0
+          "$RUNNER_TEMP/ubx" providers check > "$RUNNER_TEMP/report.txt" 2>&1 || code=$?
+          cat "$RUNNER_TEMP/report.txt"
+          case "$code" in
+            0) exit 0 ;;
+            1) gh issue create --title "Newer provider versions" --body-file "$RUNNER_TEMP/report.txt" ;;
+            *) exit "$code" ;;
+          esac
 ```
 
-Three moving pieces, each a thin wrapper over one real `ubx` primitive:
+The exit code is `0` if everything is the newest, `1` if something newer is
+there, and `2` on an error. With `2` the job fails, so you notice. It opens
+a new issue each week until you have moved to the new version.
 
-1. **[`ubx providers check`](/cli-reference/providers)** -- queries the
-   real Terraform Registry, no auth needed. Exit `0` (current) skips
-   everything below; exit `1` (newer available) continues; exit `2` (a
-   real error) fails the job loudly.
-2. **`ubx providers check --write`** -- bumps the pin, in place, in
-   whichever real file your `.ubx/config` cascade actually declares it
-   in.
-3. **`ubx plan --ledger-dir .`** -- resolve-only, never applies anything.
-   This is the step that catches a real provider incompatibility BEFORE
-   a human merges the bump.
+The job needs no login for a cloud.
 
-<Note>
-  **Auto-detection covers an SDK program, not a hand-written intent
-  file -- a real distinction found live, not assumed.** Bare `ubx plan`
-  (no arguments) auto-detects a single `.ts`/`.go`/`.py` SDK program in
-  the working directory. A hand-written `ubx:intent/v1` JSON file is a
-  genuinely different input shape and is NOT auto-detected -- pass it as
-  the positional argument explicitly (`ubx plan intent.json --ledger-dir
-  .`). This first surfaced as a real failed verification step during
-  this guide's own live dispatch (`plan: requires exactly one of an
-  no SDK program found here`), not predicted in advance --
-  adjust this one line to match however your own repo's stack is
-  actually authored.
-</Note>
+## Move to the new version
 
-Never auto-merges, matching every other `ubx`-adjacent automation
-pattern -- a human reviews the diff and the verification output in the
-PR body before merging.
-
-<Note>
-  **A real, live-observed side effect of `git add -A`, worth knowing
-  about rather than a surprise in your own first real PR**: `ubx plan`
-  writes its own resolved-but-unaccepted proposal to
-  `.ubx/plans/<hash>.json` as a real side effect of running. Since this
-  workflow's own commit step stages everything (`git add -A`), that file
-  rides along into the PR diff -- in practice a small bonus (the PR
-  literally contains the real resolved delta as a durable file, not just
-  in the PR body's own text), but add `.ubx/plans/` to your own
-  `.gitignore` first if you'd rather this workflow's own PRs stay to
-  exactly the version-pin line.
-</Note>
-
-## Confirmed: the verification step catches a real incompatibility, not just a blind bump
-
-This isn't a theoretical safety net. A real, deliberately constructed
-case: `ubiquex/aws@1.0.0` has no `aws_cloudwatch_log_storage_tier_policy`
-resource type at all -- it was added in a later release. A stack that
-declares one:
+No command does this, because it is a change that somebody has to approve.
+Ask your assistant:
 
 ```text
-$ ubx resolve intent.json --ledger-dir .
-resolve: resolve: provider schema has no such type: "aws_cloudwatch_log_storage_tier_policy" -- checked: ubiquex/aws
+Move the stack tools to version 3.3.0 of hashicorp/helm.
 ```
 
-fails cleanly against the old pin. After `ubx providers check --write`
-bumps it to a real newer version that has the type:
+It proposes the [change of the settings](/concepts/stack-settings#change-the-settings),
+and you approve it. Read the changelog of the provider first. Then let the
+assistant scan the stack. If something differs now although nobody changed
+it, [the new version is the reason](/cli-reference/scan#after-a-change-of-the-provider-version).
 
-```text
-$ ubx resolve intent.json --ledger-dir .
-resolved: logging: 1 create(s), 0 change(s), 0 terminate(s)
-```
-
-it resolves cleanly. Exactly the shape of problem this workflow's own
-verification step exists to catch, live-confirmed both ways -- not
-assumed to work from the step merely existing.
-
-## Related
-
-- [`ubx providers check`](/cli-reference/providers) -- the full command reference
-- [`ubx sdk gen`](/cli-reference/sdk) -- the SDK-bindings-specific automation this guide's own workflow is the user-facing counterpart to
-- [Multi-Provider Stacks](/concepts/multi-provider) -- the `[thirdparty_providers]` table this workflow watches
-- [`ubx plan`](/cli-reference/plan) -- the resolve-only verification step this workflow runs before a human ever sees the PR
+Changes that were approved for the old version and not applied yet
+[have to be planned again](/concepts/provider-acquisition#a-plan-is-held-to-its-version).

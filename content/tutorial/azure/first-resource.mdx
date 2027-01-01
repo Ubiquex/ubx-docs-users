@@ -1,154 +1,106 @@
 ---
 title: "Your first Azure resources"
-description: "A real storage account and a real queue, wired together with a reference."
+description: "A storage account, and a queue in it."
 ---
 
-Same commands, `ubiquex/azure` instead of `ubiquex/aws`. Two real
-resources, one referencing the other, shown in all three languages.
-
-## Set up a stack
+You need an Azure subscription, a [login](/providers/azure#login) for it,
+and a resource group. This tutorial uses one called `payments-rg`:
 
 ```bash
-mkdir payments-azure && cd payments-azure
-ubx init --dynamic-source ubiquex/azure --provider-version 2.1.0
+az group create --name payments-rg --location westeurope
 ```
 
-## Author both resources
+## Begin a stack
 
-<Tabs>
-  <Tab title="Go">
-    ```go
-    package main
+```bash
+mkdir payments && cd payments
+ubx init --name payments --provider ubiquex/azure \
+  --set subscription_id=11111111-2222-3333-4444-555555555555
+```
 
-    import (
-    	ubx "github.com/ubiquex/ubx-sdk-go/runtime"
-    	storage "github.com/ubiquex/ubx-sdk-azure/sdk/go/azurerm/storage"
-    )
+Take the ID of your own subscription.
 
-    func main() {
-    	ubx.Main(ubx.Stack("payments", func() {
-    		ubx.Intent(ubx.IntentInfo{Summary: "payments storage account and queue"})
+## Describe the resources
 
-    		account := ubx.Resource(storage.Account, "acmepayments", storage.AccountConfig{
-    			Name:                    "acmepayments",
-    			ResourceGroupName:       "payments-rg",
-    			Location:                "eastus",
-    			AccountTier:             "Standard",
-    			AccountReplicationType:  "LRS",
-    		})
+Save this as `storage.json`. The name of a storage account has to be free in
+all of Azure, so choose another one than `acmepayments`:
 
-    		ubx.Resource(storage.Queue, "pipeline-events", storage.QueueConfig{
-    			Name:               "pipeline-events",
-    			StorageAccountName: account.Field("name"),
-    		})
-    	}))
+```json
+{
+  "schema_version": 1,
+  "kind": "ubx:intent/v1",
+  "stack": "payments",
+  "intent": { "summary": "A storage account with a queue for orders" },
+  "resources": [
+    {
+      "op": "create",
+      "type": "azure_storage_account",
+      "name": "main",
+      "config": {
+        "resourceGroupName": "payments-rg",
+        "accountName": "acmepayments",
+        "location": "westeurope",
+        "kind": "StorageV2",
+        "sku": { "name": "Standard_LRS" }
+      }
+    },
+    {
+      "op": "create",
+      "type": "azure_storage_account_queue_service_queue",
+      "name": "orders",
+      "config": {
+        "resourceGroupName": "payments-rg",
+        "accountName": { "$ref": { "to": "payments.azure_storage_account.main.name" } },
+        "queueName": "orders"
+      }
     }
-    ```
-  </Tab>
-  <Tab title="TypeScript">
-    ```bash
-    git clone https://github.com/Ubiquex/ubx-sdk-azure.git
-    ```
-    ```typescript
-    import { stack, intent, resource } from "@ubx/sdk";
-    import { Account } from "./ubx-sdk-azure/sdk/typescript/azurerm/storage/account.ts";
-    import { Queue } from "./ubx-sdk-azure/sdk/typescript/azurerm/storage/queue.ts";
-
-    export default stack("payments", () => {
-      intent({ summary: "payments storage account and queue" });
-
-      const account = resource(Account, "acmepayments", {
-        name: "acmepayments",
-        resourceGroupName: "payments-rg",
-        location: "eastus",
-        accountTier: "Standard",
-        accountReplicationType: "LRS",
-      });
-
-      resource(Queue, "pipeline-events", {
-        name: "pipeline-events",
-        storageAccountName: account.name,
-      });
-    });
-    ```
-    A real, local, cloned import, never a remote URL, the hermetic
-    evaluator's own `--no-remote` flag refuses anything else.
-  </Tab>
-  <Tab title="Python">
-    ```bash
-    git clone https://github.com/Ubiquex/ubx-sdk-azure.git
-    ```
-    Save this file **inside** the cloned repo's own `sdk/python/`
-    directory (alongside the `ubx/` namespace package it imports from),
-    as `ubx-sdk-azure/sdk/python/create_platform.py`:
-    ```python
-    import ubx_sdk as ubx
-    from azurerm.storage import Account, AccountConfig, Queue, QueueConfig
-
-    def describe():
-        ubx.intent("payments storage account and queue")
-
-        account = ubx.resource(Account, "acmepayments", AccountConfig(
-            name="acmepayments",
-            resource_group_name="payments-rg",
-            location="eastus",
-            account_tier="Standard",
-            account_replication_type="LRS",
-        ))
-
-        ubx.resource(Queue, "pipeline-events", QueueConfig(
-            name="pipeline-events",
-            storage_account_name=account.name,
-        ))
-
-    if __name__ == "__main__":
-        ubx.run("payments", describe)
-    ```
-  </Tab>
-</Tabs>
-
-Every tab resolves to the exact same delta:
-
-```bash
-Plan  payments
-
-  + azurerm_storage_account.acmepayments create
-      name: "acmepayments"
-      resource_group_name: "payments-rg"
-      location: "eastus"
-      account_tier: "Standard"
-      account_replication_type: "LRS"
-
-  + azurerm_storage_queue.pipeline-events create
-      name: "pipeline-events"
-      storage_account_name: $ref:payments.azurerm_storage_account.acmepayments.name
-
-delta: +2 create(s), ~0 change(s), -0 terminate(s)
+  ]
+}
 ```
 
-The queue's `storage_account_name` is a real reference, not a typed-in
-string that could quietly drift out of sync if the account were ever
-renamed.
+`$ref` takes the name from the storage account. It also tells ubx that the
+account has to be there first. You can also write all this
+[as a program](/tutorial/sdk/first-program).
 
-## Ship it
-
-```bash
-ubx ship <hash>
-```
+## Plan
 
 ```bash
-  ✓ azurerm_storage_account.acmepayments      : shipped
-  ✓ azurerm_storage_queue.pipeline-events     : shipped
-2 resource(s), 2 shipped, 0 failed
+ubx plan storage.json
 ```
 
-## What you just did
+```text
+Plan  payments · from storage.json
 
-You shipped two real, connected Azure resources, and saw the exact
-same reference mechanism work identically across all three languages.
+  + azure_storage_account.main create
+      accountName: "acmepayments"
+      kind: "StorageV2"
+      location: "westeurope"
+      resourceGroupName: "payments-rg"
+      sku.name: "Standard_LRS"
+
+  + azure_storage_account_queue_service_queue.orders create
+      accountName: $ref:payments.azure_storage_account.main.name
+      queueName: "orders"
+      resourceGroupName: "payments-rg"
+
+delta: +2 ~0 -0
+
+blast radius: +2 ~0 -0
+
+ubx-proposal: 425478ed5fea…
+next: ubx ship 425478ed5fea
+```
+
+## Ship
+
+```bash
+ubx ship 425478ed5fea
+```
+
+Take the hash of your own plan, and type `yes` when ubx asks.
 
 ## Next
 
-<Card title="Drift and Activity Log attribution" icon="arrows-rotate" href="/tutorial/azure/attribution">
-  See who really changed an Azure resource.
+<Card title="Who changed an Azure resource" icon="arrows-rotate" href="/tutorial/azure/attribution">
+  Change the account by hand, and see who it was.
 </Card>

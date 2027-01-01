@@ -1,82 +1,99 @@
 ---
-title: "A real Helm release"
-description: "Ship a real helm_release, ubx's own multi-provider stack in action."
+title: "A Helm release"
+description: "Install a chart, with one of Terraform's providers."
 ---
 
-A Helm release is a genuinely different provider from plain Kubernetes
-resources. This tutorial ships one in the same stack as your secret,
-using multi-provider support directly.
+ubx has no Helm provider of its own. So this stack uses
+[one of Terraform's](/providers/terraform), `hashicorp/helm`.
 
-## Declare both providers
+## Begin a stack
 
 ```bash
-cat >> .ubx/config.hcl << 'EOF'
-thirdparty_providers = {
-  "hashicorp/kubernetes" = "2.31.0"
-  "hashicorp/helm" = "2.13.0"
+mkdir tools && cd tools
+ubx init --name tools --provider hashicorp/helm
+```
+
+Read what ubx prints before you type `yes`. This program is not ubx's own,
+and it sees the environment of your shell.
+
+It also has to find your cluster. This variable names the kubeconfig that
+it should read, and it takes the current context:
+
+```bash
+export KUBE_CONFIG_PATH=~/.kube/config
+```
+
+## Describe the release
+
+Save this as `ingress.json`:
+
+```json
+{
+  "schema_version": 1,
+  "kind": "ubx:intent/v1",
+  "stack": "tools",
+  "intent": { "summary": "Install ingress-nginx" },
+  "resources": [
+    {
+      "op": "create",
+      "type": "helm_release",
+      "name": "ingress",
+      "config": {
+        "name": "ingress-nginx",
+        "repository": "https://kubernetes.github.io/ingress-nginx",
+        "chart": "ingress-nginx",
+        "version": "4.13.3",
+        "namespace": "ingress",
+        "create_namespace": true
+      }
+    }
+  ]
 }
-EOF
 ```
 
-## Author it
+The attributes are those of the
+[Terraform documentation](https://registry.terraform.io/providers/hashicorp/helm/latest/docs).
 
-```go
-package main
-
-import (
-	ubx "github.com/ubiquex/ubx-sdk-go/runtime"
-	release "github.com/ubiquex/ubx-sdk-helm/sdk/go/helm/release"
-)
-
-func main() {
-	ubx.Main(ubx.Stack("payments", func() {
-		ubx.Intent(ubx.IntentInfo{Summary: "payments migrator helm release"})
-
-		ubx.Resource(release.Release, "payments-migrator", release.ReleaseConfig{
-			Name:       "payments-migrator",
-			Repository: "acme",
-			Chart:      "migrator",
-			Namespace:  "payments",
-		})
-	}))
-}
-```
-```bash
-ubx plan create_release.go --stack payments
-```
+## Plan and ship
 
 ```bash
-Plan  payments · from create_release.go
-
-  + helm_release.payments-migrator create  (hashicorp/helm)
-      name: "payments-migrator"
-      namespace: "payments"
-
-delta: +1 create(s), ~0 change(s), -0 terminate(s)
+ubx plan ingress.json
 ```
 
-Recorded on the resource itself: this one's real owning provider is
-`hashicorp/helm`, not `hashicorp/kubernetes`, decided automatically.
+```text
+Plan  tools · from ingress.json
 
-## Ship it
+  + helm_release.ingress create
+      chart: "ingress-nginx"
+      create_namespace: true
+      name: "ingress-nginx"
+      namespace: "ingress"
+      repository: "https://kubernetes.github.io/ingress-nginx"
+      version: "4.13.3"
 
-```bash
-ubx ship <hash>
+delta: +1 ~0 -0
+
+blast radius: +1 ~0 -0
+
+ubx-proposal: eb207d0f3e2e…
+next: ubx ship eb207d0f3e2e
 ```
 
 ```bash
-  ✓ helm_release.payments-migrator : shipped
-1 resource(s), 1 shipped, 0 failed
+ubx ship eb207d0f3e2e
 ```
 
-## What you just did
+Take the hash of your own plan.
 
-You shipped a genuinely different provider type, in the same stack, as
-one connected decision, with the executor correctly dispatching it to
-its own real provider binary.
+## One stack for both
+
+The stack `web` from [the page before](/tutorial/kubernetes/first-resource)
+can have the Helm provider too. Ask your assistant to
+[add it](/concepts/stack-settings#change-the-settings). One change can then
+have a deployment and a release in it.
 
 ## Next
 
-<Card title="EKS audit-log attribution" icon="arrows-rotate" href="/tutorial/kubernetes/attribution">
-  See who really changed something in your cluster.
+<Card title="Who changed a Kubernetes resource" icon="arrows-rotate" href="/tutorial/kubernetes/attribution">
+  On EKS, read it from the audit log.
 </Card>

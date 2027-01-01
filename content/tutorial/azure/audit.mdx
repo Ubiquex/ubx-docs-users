@@ -1,59 +1,36 @@
 ---
-title: "Auditing across a real stack"
-description: "Real metrics and blame, against everything you've shipped here."
+title: "Auditing a stack"
+description: "Count what happened, and check the ledger."
 ---
 
-Close out the Azure track the same way you closed out AWS, reading your
-own real history back.
-
-## Real metrics
+This is the same on every cloud, because it reads only the ledger.
 
 ```bash
-ubx stats --stack payments
+ubx stats
 ```
+
+It counts the changes and the approvals, and says how much of the
+[drift](/concepts/drift) was settled. [`ubx stats`](/cli-reference/stats)
+has a sample and explains the lines.
 
 ```bash
-ubx stats: 2 proposal(s) total
-
-By kind:
-  change: 1
-  drift_adopt: 1
-
-Signed-flow drift resolution: 100% (1 of 1 surfaced drift(s) resolved)
+ubx verify
 ```
 
-## Per-attribute blame
+It checks that nothing in the ledger was changed afterwards.
+[`ubx verify`](/cli-reference/verify) shows what it says when something was.
 
-```bash
-ubx blame payments.azurerm_storage_queue.pipeline-events
+To find out who set a value, ask your assistant:
+
+```text
+Who set the TLS version of the storage account?
 ```
 
-```bash
-Blame  payments.azurerm_storage_queue.pipeline-events
-
-▸ 1 attribute(s) · set by <hash> (drift_adopt) · ...
-    metadata: {"team":"payments"}
-  attributed to: platform-admin@acme.onmicrosoft.com
-```
-
-## Verify the whole chain
-
-```bash
-ubx verify --stack payments
-```
-
-```bash
-verify: 2 proposal(s) checked
-chain: intact
-```
-
-## What you just did
-
-You confirmed the exact same real audit surface, `stats`, `blame`,
-`verify`, works identically against Azure as it does everywhere else,
-computed from your own real ledger, not asserted.
+Without an assistant, this is in
+[the files of the ledger](/concepts/audit-surface#without-an-assistant).
 
 ## Next
 
-You've completed the Azure track. One track remains: running a ledger
-your whole team shares.
+<Card title="Remote Ledger Stores" icon="database" href="/tutorial/remote-stores">
+  Share a ledger with your team.
+</Card>

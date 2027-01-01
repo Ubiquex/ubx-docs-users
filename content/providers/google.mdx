@@ -1,0 +1,147 @@
+---
+title: "Google Cloud"
+description: "Settings, login and the most used types of ubiquex/google."
+order: 4
+---
+
+```bash
+ubx init --name payments --provider ubiquex/google --set project=acme-payments
+```
+
+## Settings
+
+| Setting | Needed | What it is |
+|---|---|---|
+| `project` | yes | The ID of the project where new resources are made, such as `my-project`. `gcloud config get project` prints it. |
+
+There is no setting for a region. A resource that is in a region says so
+itself.
+
+One resource can be in another project. It has the attribute `project` for
+that, which is fixed when the resource is created.
+
+## Login
+
+ubx looks in this order:
+
+1. The file that `GOOGLE_APPLICATION_CREDENTIALS` names. It can have the
+   key of a service account, the login of a person, or a federation.
+2. The file that `gcloud auth application-default login` writes.
+3. The service account of the machine, if ubx runs on Google Cloud.
+
+If there is none, a call says what to do:
+
+```text
+no login for Google Cloud: GOOGLE_APPLICATION_CREDENTIALS isn't set, there is no
+  /home/you/.config/gcloud/application_default_credentials.json, and this isn't a machine of
+  Google with a service account. Run `gcloud auth application-default login`, or set
+  GOOGLE_APPLICATION_CREDENTIALS to the file with a key or a federation
+```
+
+`gcloud auth login` alone is not enough. It logs in the command line, and
+not other programs.
+
+A file that names a program to run is refused.
+
+## Find a type
+
+Ask your assistant in your own words, such as "we need a bucket for files". It looks that up with
+its `schema` tool. These are the types that people use most:
+
+| You want | Type |
+|---|---|
+| A bucket for files | `google_storage_bucket` |
+| A container on Cloud Run | `google_run_service` |
+| A Postgres or MySQL database | `google_sql_instance` |
+| A virtual machine | `google_compute_instance` |
+| A VPC network | `google_compute_network` |
+| A firewall rule | `google_compute_firewall` |
+| A GKE cluster | `google_container_cluster` |
+| A Pub/Sub topic | `google_pubsub_topic` |
+| A service account | `google_iam_service_account` |
+| A secret in Secret Manager | `google_secret_manager_secret` |
+
+### Names of types
+
+A type is named after the service and the thing. Where a thing can be in a
+region or global, the longer name is for the rarer one: there is
+`google_compute_address` and `google_compute_global_address`.
+
+## Give access
+
+To give somebody a right in Google Cloud, use one of the types that end in
+`_iam_member`. There is one for nearly everything that can have rights. Each
+resource gives **one** member **one** role. The rights that others have
+given stay as they are, also if you destroy yours.
+
+**Make a service on Cloud Run public.** Everybody may call it then:
+
+```json
+[
+  {
+    "type": "google_run_service", "name": "website", "op": "create",
+    "config": {
+      "location": "europe-west3",
+      "service_id": "website",
+      "template": {
+        "containers": [{ "image": "europe-west3-docker.pkg.dev/acme-payments/web/website:1" }]
+      }
+    }
+  },
+  {
+    "type": "google_run_service_iam_member", "name": "public", "op": "create",
+    "config": {
+      "location": "europe-west3",
+      "service_id": { "$ref": { "to": "payments.google_run_service.website.service_id" } },
+      "role": "roles/run.invoker",
+      "member": "allUsers"
+    }
+  }
+]
+```
+
+**Give a service account a role in the project.** Here it may read what is
+in the buckets. The member is `serviceAccount:` and the address of the
+account, and [`$join`](/cli-reference/mcp#put-a-reference-into-a-text) puts
+the two together:
+
+```json
+[
+  {
+    "type": "google_iam_service_account", "name": "website", "op": "create",
+    "config": { "account_id": "website" }
+  },
+  {
+    "type": "google_resource_manager_project_iam_member", "name": "website-reads", "op": "create",
+    "config": {
+      "role": "roles/storage.objectViewer",
+      "member": {
+        "$join": [
+          "serviceAccount:",
+          { "$ref": { "to": "payments.google_iam_service_account.website.email" } }
+        ]
+      }
+    }
+  }
+]
+```
+
+A member can also be `user:`, `group:` or `domain:` with a name behind it.
+For a single bucket, the type is `google_storage_bucket_iam_member`.
+
+If the member has the role already, ubx creates nothing and says so.
+Otherwise a later destroy would take away a right that somebody else gave.
+The answer has the lookup to
+[take it into the stack](/cli-reference/scan#take-over-a-resource):
+
+```text
+allUsers with roles/run.invoker is in the policy already. Nothing was changed: a destroy later
+  would take away a right that somebody else has given. If it is to belong to this stack,
+  adopt it, with the lookup {"location":"europe-west3","member":"allUsers",
+  "project":"acme-payments","role":"roles/run.invoker","service_id":"website"}
+```
+
+ubx has no type for the key of a service account.
+[What to do instead](/concepts/secrets#a-secret-that-is-shown-only-once).
+
+[Known limits](/concepts/known-limits) says what ubx can't do yet.

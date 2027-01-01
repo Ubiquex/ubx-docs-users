@@ -1,0 +1,66 @@
+---
+title: "DigitalOcean"
+description: "Settings, login and the most used types of ubiquex/digitalocean."
+order: 9
+---
+
+```bash
+ubx init --name web --provider ubiquex/digitalocean
+```
+
+With the team, so that a token of another team is refused:
+
+```bash
+ubx init --name web --provider ubiquex/digitalocean \
+  --set team_uuid=11111111-2222-3333-4444-555555555555
+```
+
+## Settings
+
+| Setting | Needed | What it is |
+|---|---|---|
+| `team_uuid` | no | The ID of the team of this stack. `doctl account get --output json` prints it as `team.uuid`. |
+
+It can't change while the stack has resources of DigitalOcean.
+
+A token belongs to one team, and new resources are made in that team. So
+without `team_uuid`, the token alone decides where they go.
+
+## Login
+
+ubx looks in this order:
+
+1. `DIGITALOCEAN_TOKEN`
+2. `DIGITALOCEAN_ACCESS_TOKEN`
+
+The control panel makes a token under API. If you give it only some
+rights and the stack names a team, it also needs `account:read`, because
+ubx asks which team the token is for.
+
+If none is set, a call says so:
+
+```text
+no login for DigitalOcean: DIGITALOCEAN_TOKEN and DIGITALOCEAN_ACCESS_TOKEN aren't set. Set
+  DIGITALOCEAN_TOKEN. The control panel of DigitalOcean makes one under API
+```
+
+## Find a type
+
+Ask your assistant in your own words, such as "we need a managed Postgres". It looks that up with
+its `schema` tool. These are the types that people use most:
+
+| You want | Type |
+|---|---|
+| A virtual machine | `digitalocean_droplet` |
+| A managed database | `digitalocean_database_cluster` |
+| A Kubernetes cluster | `digitalocean_kubernetes_cluster` |
+| An app on App Platform | `digitalocean_app` |
+| A load balancer | `digitalocean_load_balancer` |
+| A DNS record | `digitalocean_domain_record` |
+| A firewall | `digitalocean_firewall` |
+| An extra disk | `digitalocean_volume` |
+
+A type is named after the thing. An assistant finds the others, and the
+attributes of each.
+
+[Known limits](/concepts/known-limits) says what ubx can't do yet.

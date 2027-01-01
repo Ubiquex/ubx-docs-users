@@ -1,90 +1,89 @@
 ---
 title: "Two environments, two ledgers"
-description: "Set up dev and prod as real, independent directories."
+description: "Begin one stack for dev and one for prod."
 ---
 
-Environments aren't a concept ubx tracks anywhere, they're just
-directories, each with a completely independent ledger. This tutorial
-sets up both.
+To ubx, dev and prod are two stacks. Each has a directory, a ledger and
+settings of its own.
 
-## Create the structure
-
-```bash
-mkdir -p envs/dev/payments envs/prod/payments
-```
-
-## Initialize each independently
+## Begin both
 
 ```bash
-cd envs/dev/payments
-ubx init --dynamic-source ubiquex/aws --provider-version 4.0.0
-```
-
-```bash
+mkdir -p dev/payments prod/payments
+cd dev/payments
+ubx init --name payments --provider ubiquex/aws --set region=eu-west-1
 cd ../../prod/payments
-ubx init --dynamic-source ubiquex/aws --provider-version 4.0.0
+ubx init --name payments --provider ubiquex/aws --set region=eu-central-1
 ```
 
-Two real, separate `.ubx/config.hcl` files, two real, separate ledgers.
-Nothing here connects them yet.
+Here they are in two regions. If you have an AWS account for each, say that
+too, with `--set account_id=...`. Then ubx refuses to work in one with a
+login for the other.
 
-## Author and ship in dev
+Both have the same name. That is fine, because they are in different
+ledgers. The program names the stack, and it is the same for both.
+
+## Ship in dev
 
 ```bash
 cd ../../dev/payments
+go mod init payments
+go get github.com/ubiquex/ubx-sdk-aws/sdk/go/v3
 ```
+
+Save this as `create_platform.go`:
 
 ```go
 package main
 
 import (
+	sqs "github.com/ubiquex/ubx-sdk-aws/sdk/go/v3/aws/sqs"
 	ubx "github.com/ubiquex/ubx-sdk-go/runtime"
-	sqs "github.com/ubiquex/ubx-sdk-aws/sdk/go/aws/sqs"
 )
 
 func main() {
 	ubx.Main(ubx.Stack("payments", func() {
-		ubx.Intent(ubx.IntentInfo{Summary: "payments queue"})
-
-		ubx.Resource(sqs.Queue, "pipeline-events", sqs.QueueConfig{
-			Name:                    "pipeline-events",
-			MessageRetentionSeconds: 259200,
+		ubx.Intent(ubx.IntentInfo{Summary: "A queue for orders"})
+		ubx.Resource(sqs.Queue, "orders", sqs.QueueConfig{
+			QueueName:         "acme-orders",
+			VisibilityTimeout: 30,
 		})
 	}))
 }
 ```
 
 ```bash
-ubx plan create_platform.go --stack payments
-ubx ship <hash>
+ubx resolve create_platform.go --out resolved.json
+ubx accept resolved.json
 ```
+
+This approves the change, and prints its whole ID, which you need on the
+next page:
+
+```text
+accepted 5f589f5d790c09fdfd31ba47983046a8a362898d0a7cb235e892bee12de9880b (stack payments)
+```
+
+Apply it:
 
 ```bash
-  ✓ aws_sqs_queue.pipeline-events : shipped
-1 resource(s), 1 shipped, 0 failed
+ubx ship 5f589f5d790c
 ```
 
-## Confirm prod knows nothing about it
+## Prod knows nothing about it
 
 ```bash
 cd ../../prod/payments
-ubx status
+ubx scan
 ```
 
-```bash
-0 resource(s) (ledger-only, no live comparison)
+```text
+0 resource(s) tracked for stack payments -- nothing to scan (create one first with ubx plan
+  and ubx ship, or adopt one with ubx scan --type, --name and --lookup)
 ```
-
-Genuinely empty. Dev's own ledger has no bearing on prod's at all.
-
-## What you just did
-
-You proved directly that environments are just directories with their
-own independent ledgers, shipping a real resource in dev changed
-nothing about what prod knows or believes.
 
 ## Next
 
-<Card title="Promoting a real change" icon="arrow-up-right" href="/tutorial/promotion/promote">
-  Move the queue you just proved out in dev, into prod.
+<Card title="Promoting a change" icon="arrow-up-right" href="/tutorial/promotion/promote">
+  Run the program of dev again, for prod.
 </Card>

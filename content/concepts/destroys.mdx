@@ -1,60 +1,96 @@
 ---
 title: "Destroys & Tombstones"
-description: "Explicit intent, reversed dependency order, and a permanent record."
+description: "A destroy is always asked for by name, checked twice, and kept in the ledger."
 ---
 
-Deleting something is the one kind of infrastructure change you can't
-easily undo. A tool that ever inferred a destroy, "you didn't mention
-this resource anymore, so I'll remove it", would be one small mistake
-away from destroying something real by accident.
+A destroy is the one change you can't easily undo. So ubx never guesses
+one, and looks again before it acts.
 
-## How it works
+## Always by name
 
-A destroy is always an explicit, deliberate part of a proposal, never
-inferred from what a document simply left out. Resources that depend on
-something being destroyed are torn down first, the same dependency graph
-that orders creates correctly runs the sequence in reverse for destroys.
+A destroy names the address of the resource. If a resource is missing from
+your next plan, nothing happens to it. A forgotten paragraph can't delete
+a database.
 
-Accepting any proposal with a destroy in it requires a real, extra
-confirmation:
+An assistant names it in `destroys` when it calls
+[`plan`](/cli-reference/mcp#destroy-something):
 
-```bash
-ubx terminate payments.aws_sqs_queue.pipeline-events
-ubx ship <hash> --confirm-destroys
+```json
+{
+  "stack": "payments",
+  "summary": "Remove the dead-letter queue",
+  "change": { "destroys": ["payments.aws_sqs_queue.dead-letters"] }
+}
 ```
 
-Two separate confirmations are needed: the proposal itself, and the
-destroy flag. Neither one alone is enough to remove something real.
+Without an assistant, an
+[intent file](/cli-reference/plan#destroy-a-resource) has the same
+`destroys`, and you give it to `ubx plan`.
 
-## Why "unmentioned means delete" doesn't work
-
-If leaving a resource out of your next document meant ubx should delete
-it, one incomplete draft, a section you forgot to paste back in, could
-silently destroy real infrastructure with no warning at all. Requiring
-every destroy to be named explicitly removes that entire class of
-accident.
-
-## What this actually looks like
-
-A destroyed resource's full history stays in the ledger forever, nothing
-is erased:
+It also takes a second yes. On the
+[approval page](/cli-reference/mcp#approve-or-decline) that is a box to
+tick, and on the command line a flag:
 
 ```bash
-ubx why payments.aws_sqs_queue.pipeline-events
+ubx plan remove.json
+ubx ship bec5b8c4203a --confirm-destroys
 ```
 
-```bash
-change 45f63ce1... created
-change 8224643b... modified
-change c53c22fa... destroyed
+## When ubx refuses
+
+**Something still needs the resource.** The plan is refused, and names
+what it is and where:
+
+```text
+plan: resolve: destroy target is still referenced by a resource this proposal does not also
+  destroy or update: payments.aws_sqs_queue.dead-letters is still referenced by
+  payments.aws_sqs_queue.orders (redrive_policy.deadLetterTargetArn), which this proposal does
+  not also destroy or update
 ```
 
-The destroy proposal is simply the chain's terminal record, the
-resource correctly reads as gone from current state, but every step
-that led there is still fully visible.
+Destroy both in one change, or change the other one so that it doesn't
+need this any more. This goes by what the ledger knows. It knows that one
+resource got a value from another, or was told to wait for it. A name that
+somebody typed by hand is only text to it.
 
-## Why it matters
+Other stacks are checked if you name them. See
+[Cross-Stack Orphan Protection](/concepts/orphan-protection).
 
-Destroying something real requires explicit, deliberate intent every
-time, with real friction before it can ship, and the record of it never
-disappears just because the resource itself is gone.
+**The resource changed since the plan was made.** Before it changes
+anything, ubx reads every resource that is to be destroyed. If one is not
+what you approved, nothing is applied at all:
+
+```text
+  ! payments.aws_sqs_queue.dead-letters: nothing was applied in this attempt. Before applying
+    anything, ubx reads every resource the change still has to destroy. Not what was
+    approved for destruction any more: payments.aws_sqs_queue.dead-letters
+    (visibility_timeout). ubx does not destroy what nobody reviewed. …
+```
+
+Somebody used the resource after you decided to destroy it, and you should
+know that first. If it should still go, [keep the change](/concepts/drift)
+in the ledger, and then plan the destroy again.
+
+ubx reads each resource once more right before its own destroy.
+
+## Order
+
+What depends on something goes first. If a subnet and its network are both
+destroyed, the subnet goes first.
+
+## Afterwards
+
+ubx looks whether the resource is really gone, and only then records it.
+The history stays. Ask your assistant about the address, and the `why`
+tool still says who approved its end, what it was, and how it came to be.
+The proposal that destroyed it is its last entry, the tombstone. Without an
+assistant, it is in [the files](/concepts/audit-surface#without-an-assistant).
+
+A [restore](/cli-reference/mcp#go-back-to-an-earlier-state) can create the resource again with the
+same settings. It can't bring back data. A restored database is empty.
+
+## See also
+
+- [`ubx mcp`](/cli-reference/mcp#destroy-something)
+- [`ubx plan`](/cli-reference/plan#destroy-a-resource)
+- [`ubx ship`](/cli-reference/ship)

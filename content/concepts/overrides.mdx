@@ -16,8 +16,9 @@ resource by its full `<stack>.<type>.<name>` address and gives the
 attributes to set:
 
 ```go
-sdk.Override("payments.aws_sqs_queue.pipeline-events",
-	map[string]any{"message_retention_seconds": 1209600})
+sdk.Override("payments.aws_sqs_queue.orders", map[string]any{
+	"visibility_timeout": 60,
+})
 ```
 
 The TypeScript and Python runtimes spell it `override`, with the same
@@ -29,7 +30,7 @@ goes through the same resolution as any other configuration value, and
 the proposal records the merged result.
 
 The keys are top-level wire attribute names, the provider's own names
-such as `message_retention_seconds`, not the field names of the SDK's
+such as `visibility_timeout`, not the field names of the SDK's
 generated types. Each one replaces that attribute's whole value; nothing
 is deep-merged, so overriding one key of a nested object means supplying
 the complete new object.

@@ -1,63 +1,58 @@
 ---
 title: "ubx providers"
-description: "Check your pinned provider versions against the real Terraform Registry."
+description: "Find out whether there is a newer version of one of Terraform's providers."
 ---
 
-Your `[thirdparty_providers]` table pins exact versions, on purpose, no `latest`
-resolution anywhere in this project. `ubx providers check` is the real,
-portable way to find out when a newer version actually exists, and
-optionally update the pin for you.
+A stack stays on the exact version of a provider that is in its
+[settings](/concepts/stack-settings). `ubx providers check` says whether
+there is a newer one. It changes nothing.
+
+It looks only at [Terraform's providers](/providers/terraform). If the
+stack has none, it says so and exits with `2`.
 
 ## Usage
 
 ```bash
-ubx providers check [--write]
+ubx providers check [flags]
 ```
 
-## Examples
-
-Checking without changing anything:
+## Example
 
 ```bash
 ubx providers check
 ```
 
-```bash
-hashicorp/aws: 6.54.0 -> 6.60.0 available
-hashicorp/helm: 2.13.0 is current
+```text
+hashicorp/random: 3.6.0 -> 3.9.1 available
+providers check: a newer version is available for at least one provider (see above)
 ```
 
-Writing the update directly:
+To move to it, ask your assistant to
+[change the settings](/concepts/stack-settings#change-the-settings), and
+approve that.
 
-```bash
-ubx providers check --write
-```
+## In a script
 
-```bash
-hashicorp/aws: 6.54.0 -> 6.60.0 available
-hashicorp/aws: wrote 6.54.0 -> 6.60.0 in .ubx/config.hcl
-```
+| Code | Meaning |
+|---|---|
+| `0` | Every version is the newest. |
+| `1` | There is a newer one for at least one provider. |
+| `2` | An error, or nothing to check. |
+
+[Keeping provider versions current](/integrations/provider-version-watch)
+has a workflow that runs this every week.
 
 ## Flags
 
-<ResponseField name="--write">
-  Rewrite each newer-version provider's pin in place, in the real file the config cascade names as its source. Never commits, never opens a PR.
+<ResponseField name="--ledger" type="string">
+  The stack's ledger: a directory, or the address of a remote store. Without it, what `UBX_LEDGER` says, or else the working directory.
 </ResponseField>
 
 <ResponseField name="--timeout" type="string" default="30s">
-  Timeout per provider query against the registry (default `30s`).
+  Time limit for each question to the registry.
 </ResponseField>
-
-## Notes
-
-`--write` only ever changes the exact pin line, in the exact file the
-cascade's own provenance already points at, never a full
-re-serialization that could silently drop comments or formatting. Exit
-code matches `ubx status --drift`'s own contract: `0` if every pin is
-current, `1` if a newer version exists for at least one provider (a real
-signal a CI workflow can branch on), `2` on a genuine error.
 
 ## See also
 
-- [The Config Cascade](/concepts/config-cascade)
-- [Provider Acquisition](/concepts/provider-acquisition)
+- [Settings of a stack](/concepts/stack-settings)
+- [Where providers come from](/concepts/provider-acquisition)

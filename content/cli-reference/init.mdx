@@ -1,6 +1,6 @@
 ---
 title: "ubx init"
-description: "Write a minimal, runnable .ubx/config, or recover a broken ledger head."
+description: "Begin a stack: its name, its providers and their settings."
 # order 1 makes this the section's landing page and its first sidebar
 # entry. /cli-reference previously opened on whatever sorted first by title.
 # A command reference is alphabetical by nature, so it opened on
@@ -8,107 +8,152 @@ description: "Write a minimal, runnable .ubx/config, or recover a broken ledger 
 order: 1
 ---
 
-`ubx init` writes the config file every other command reads. Its
-default output is deliberately minimal: a real stack name and a real
-provider if you gave one, nothing else. Every other key gets a pointer
-to the full reference rather than a wall of commented-out examples,
-`--full` restores that exhaustive version if you want it inline.
+`ubx init` proposes the [settings](/concepts/stack-settings) of a new
+stack, shows them to you, and asks. When you type `yes`, they are the first
+entry in the stack's ledger. There is no config file.
 
-The same command also carries a real, separate recovery tool,
-`--reset-ledger`, for a specific, sanctioned situation: a local ledger
-whose head pointer no longer resolves to a real proposal.
+An assistant does the same for you with
+[its `plan` tool](/cli-reference/mcp#start-a-stack).
 
 ## Usage
 
 ```bash
-ubx init [flags]
-ubx init --reset-ledger [--force]
+ubx init --name <stack> --provider <source>[@<version>] [--set <setting>=<value>]
 ```
 
 ## Examples
 
-Writing a minimal config with a real provider:
+In the directory of the stack, which can be empty:
 
 ```bash
-ubx init --source hashicorp/aws --provider-version 6.54.0
+ubx init --name payments --provider ubiquex/aws --set region=eu-central-1
 ```
+
+ubx prints what you are about to approve: which program runs, which hosts
+it sends requests to, which variables it gets, and the settings. At the end
+it asks:
+
+```text
+== SETTINGS ==
+
+providers.aws.config.region = "eu-central-1"
+providers.aws.kind = "ubx"
+providers.aws.name = "aws"
+providers.aws.source = "ubiquex/aws"
+providers.aws.version = "5.0.0"
+
+note: you gave no version of aws, and the plan has the newest one, 5.0.0.
+
+Approve these settings, and begin the stack payments? Only 'yes' accepted: yes
+accepted c703bcaed6eb… (stack payments)
+The settings are in effect: ubx goes by them from now on, and a server that runs (ubx mcp)
+  does from its next call.
+```
+
+Two providers. Here only GitHub has an `owner`, so that one needs no
+provider in front:
 
 ```bash
-+ .ubx/config.hcl has been generated successfully
-    see https://github.com/Ubiquex/ubiquex-docs, cli/config
-next: write stack.ts against this provider's bindings and run `ubx plan` -- see https://github.com/Ubiquex/ubiquex-docs, cli/config
+ubx init --name payments \
+  --provider ubiquex/aws --provider ubiquex/github \
+  --set aws.region=eu-central-1 --set owner=acme
 ```
 
-Recovering a broken local ledger head:
+Each of [ubx's own providers](/providers) has a page with its settings and
+such an example.
+
+With the ledger in a [remote store](/concepts/remote-stores):
+
+```bash
+ubx init --ledger s3://acme-ledger/prod/payments/ --name payments \
+  --provider ubiquex/aws --set region=eu-central-1
+```
+
+## Without a terminal
+
+In a script nobody can be asked, so nothing is approved. ubx writes the
+proposal and says how to go on:
+
+```text
+Nothing is approved yet: this is not a terminal, so nobody was asked. To approve these
+  settings, and begin the stack:
+  ubx accept --ledger . 56a7bab377299220a340ba83ae8ee69645f1acc6de2c06eadf9cc4a112672f02
+```
+
+## Flags
+
+<ResponseField name="--name" type="string">
+  What the stack is called. It keeps this name for good. Required.
+</ResponseField>
+
+<ResponseField name="--provider" type="list(string)">
+  A provider of the stack, as `<source>` or `<source>@<version>`. `ubiquex/<name>` is one of ubx's own, and any other is [one of Terraform's](/providers/terraform). Required, and repeatable. Without a version you get the newest one.
+</ResponseField>
+
+<ResponseField name="--set" type="list(string)">
+  A setting of a provider, such as `region=eu-central-1`. If more than one provider can have it, put the provider in front: `aws.region=eu-central-1`. Repeatable.
+</ResponseField>
+
+<ResponseField name="--ledger" type="string">
+  Where the ledger is to be: a directory, or the address of a remote store. Without it, what `UBX_LEDGER` says, or else the working directory.
+</ResponseField>
+
+<ResponseField name="--out" type="string">
+  Without a terminal, write the proposal to this file too. Required then for a ledger in a remote store.
+</ResponseField>
+
+<ResponseField name="--reset-ledger">
+  Begin the ledger of this directory again, without what it had. See [below](#begin-a-ledger-again).
+</ResponseField>
+
+<ResponseField name="--force">
+  With `--reset-ledger`, go on although the ledger looks healthy.
+</ResponseField>
+
+## Notes
+
+For one of ubx's own providers, ubx checks the settings before it asks. If
+one is missing, the error names it:
+
+```text
+init: nothing was planned: --set regoin: none of the providers has a setting regoin. the
+  provider aws 5.0.0 does not take these settings: region has to be said, and is not there …
+```
+
+Not every wrong value is found here. A region that doesn't exist is found
+[later](/concepts/stack-settings#what-is-checked-and-when).
+
+`--set` can't take a password, and no list or block. For those, begin the
+stack with an assistant.
+
+`ubx init` only begins a stack. To change the settings of one that exists,
+[ask an assistant](/concepts/stack-settings#change-the-settings).
+
+### Begin a ledger again
+
+This is the last resort, if a ledger is broken and there is no copy of it
+anywhere:
 
 ```bash
 ubx init --reset-ledger
 ```
 
-```bash
-ledger head cleared, 2 stale plan draft(s) removed at . -- salt preserved untouched
+```text
+what the ledger had is in ledger-before-20270101T210801.073Z now
+ledger head cleared, 1 stale plan draft(s) removed at . -- salt preserved untouched
 ```
 
-## Flags
+**It repairs nothing.** The directory is that of a new stack afterwards, and
+ubx knows none of your resources any more. They stay in the cloud, and you
+have to [take them over](/cli-reference/scan#take-over-a-resource) again.
+The old entries are in the directory that the message names.
 
-<ResponseField name="--dir" type="string" default=".">
-  Directory to write the config into, also where the stack name defaults from (default `.`).
-</ResponseField>
-
-<ResponseField name="--force">
-  Overwrite an existing config, or force `--reset-ledger` on a head that still resolves.
-</ResponseField>
-
-<ResponseField name="--full">
-  Write the exhaustive, annotated reference instead of the minimal default.
-</ResponseField>
-
-<ResponseField name="--format" type="string" default="hcl">
-  `hcl` (canonical, default), `toml`, or `yaml`.
-</ResponseField>
-
-<ResponseField name="--stack" type="string">
-  Default stack name (default: the directory's own name).
-</ResponseField>
-
-<ResponseField name="--source / --provider-version" type="string">
-  Provider to write into the modern `[thirdparty_providers]` map.
-</ResponseField>
-
-<ResponseField name="--provider" type="string">
-  A local provider binary path, written into the legacy `[provider]` table.
-</ResponseField>
-
-<ResponseField name="--provider-config / --region" type="string">
-  Provider configuration, merged if both given. Registry providers only:
-  both are refused with `--dynamic-source`, because a ubx dynamic provider
-  declares no provider-level configuration. Its region and credentials
-  come from the pinned snapshot's own `[dynamic_providers.<name>.auth]`
-  block, fixed when that snapshot was generated, and cannot be set per
-  stack. To run against different settings, pin a snapshot generated for
-  them.
-</ResponseField>
-
-
-<ResponseField name="--reset-ledger">
-  Clear a broken local ledger's head pointer and stale plan drafts. Ignores every other flag.
-</ResponseField>
-
-## Notes
-
-With no provider given by flag, and a real terminal on both ends, `init`
-asks briefly, three short prompts, any skippable by pressing enter,
-rather than writing a config that fails the moment you try to plan
-anything.
-
-`--reset-ledger` refuses on a head that still resolves to a real
-proposal unless `--force` is also given, that's a healthy ledger, not a
-broken one. It clears only the head pointer and stale plan drafts, never
-the real proposal or apply files themselves, and never touches the
-redaction salt.
+ubx refuses if the ledger is healthy, and also if
+[only its pointer is missing](/concepts/ledger#if-ubxledgerlock-is-missing),
+because that can be put back. `--force` does it all the same.
 
 ## See also
 
-- [The Config Cascade](/concepts/config-cascade)
-- [Teaching Errors](/concepts/teaching-errors)
-- [`ubx config`](/cli-reference/config)
+- [Settings of a stack](/concepts/stack-settings)
+- [ubx's own providers](/providers)
+- [`ubx mcp`](/cli-reference/mcp)

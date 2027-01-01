@@ -1,77 +1,67 @@
 ---
 title: "ubx resolve"
-description: "Resolve a typed intent file or SDK program into a draft change proposal."
+description: "Turn an intent file or an SDK program into a proposal file."
 ---
 
-`ubx resolve` is the lower-level building block underneath `ubx plan`,
-it takes an already-structured input, a hand-written `ubx:intent/v1`
-file or an SDK program, and turns it into a real draft proposal. Unlike `plan`, it doesn't render a
-receipt or save anything for you, it just does the resolution and
-prints the result.
-
-Every intra-stack reference is checked against the ledger's own real
-dependency graph, with genuine cycle detection. A destroy is only ever
-explicit, listed by address, never inferred from something simply being
-absent, and it's refused if another live resource still depends on it.
+`ubx resolve` does the first half of [`ubx plan`](/cli-reference/plan). It
+works out what a program or an intent file would change, and writes that as
+a proposal. It saves no plan, and it approves nothing. Most of the time you
+want `ubx plan`.
 
 ## Usage
 
 ```bash
-ubx resolve <intent-file> [flags]
-ubx resolve <entry>.ts|.go|.py [flags]
+ubx resolve <file> [flags]
 ```
 
-## Examples
+The file is an [intent file](/cli-reference/plan#write-an-intent-file), or
+a program in Go, TypeScript or Python.
+
+## Example
 
 ```bash
-ubx resolve create_platform.go
+ubx resolve create_platform.go --out resolved.json
 ```
 
-```bash
+```text
 resolved: payments: 1 create(s), 0 change(s), 0 terminate(s)
-{ "schema_version": 1, "kind": "change", "delta": { "creates": [ "..." ] } }
+```
+
+Without `--out` the proposal itself is printed. Approve the file with
+[`ubx accept`](/cli-reference/accept):
+
+```bash
+ubx accept resolved.json
 ```
 
 ## Flags
 
-<ResponseField name="--from-code" type="string" deprecated>
-  Hidden alias for passing the program as the argument. It existed to tell an SDK program apart from the markdown, diagram and chat mediums, which no longer exist, so it now distinguishes nothing. Still accepted so existing scripts keep working; nothing needs to type it.
-</ResponseField>
-
-<ResponseField name="--ledger-dir" type="string" default=".">
-  Root directory containing `ledger/` and `.ubx/` (default `.`).
-</ResponseField>
-
-<ResponseField name="--source / --provider-version / --provider" type="string">
-  Provider selection, same as `ubx ship`.
+<ResponseField name="--ledger" type="string">
+  The stack's ledger: a directory, or the address of a remote store. Without it, what `UBX_LEDGER` says, or else the working directory.
 </ResponseField>
 
 <ResponseField name="--out" type="string">
-  Write the resolved proposal here instead of stdout.
+  Write the proposal to this file.
 </ResponseField>
 
 <ResponseField name="--known-dependent" type="list(string)">
-  A neighbor stack's ledger directory to check for cross-stack orphan references. Repeatable, and
-  **adds to** `.ubx/config`'s own `known_dependents` list rather than replacing it. See
-  [Cross-Stack Orphan Protection](/concepts/orphan-protection).
+  The ledger of another stack that may need something from this one. It is looked at before a destroy is planned, in addition to those in the settings. Repeatable. See [Cross-Stack Orphan Protection](/concepts/orphan-protection).
 </ResponseField>
 
-<ResponseField name="--timeout" type="string" default="120s">
-  One shared budget for provider acquisition and evaluation (default `120s`).
+<ResponseField name="--timeout" type="string" default="2m">
+  Time limit for everything together.
 </ResponseField>
 
 ## Notes
 
-The result is a genuine draft: no `id`, no `acceptance` yet. Pipe it
-into `ubx accept` directly, or `ubx propose` if your team's ceremony
-needs a PR-body trailer hash first. Resolve never reads live provider
-state, a change proposal's "before" always comes from the ledger's own
-folded history, never a fresh cloud read (that happens later, at ship
-time).
+The result has no ID yet. If you want the hash, run
+`ubx plan --full-hashes`.
+
+What is there before a change comes from the ledger and not from the cloud.
+ubx reads the cloud when the change is applied.
 
 ## See also
 
-- [The Proposal](/concepts/proposal)
-- [FoldState](/concepts/foldstate)
 - [`ubx plan`](/cli-reference/plan)
-- [`ubx propose`](/cli-reference/propose)
+- [`ubx accept`](/cli-reference/accept)
+- [The Proposal](/concepts/proposal)

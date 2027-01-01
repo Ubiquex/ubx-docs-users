@@ -1,0 +1,111 @@
+---
+title: "Use one of Terraform's providers"
+description: "How a stack uses a provider from the Terraform registry, and what is different."
+order: 10
+---
+
+ubx can also run the providers that Terraform and OpenTofu use. You need
+one for a system that none of [ubx's own](/providers) covers, such as Helm,
+and to [take over what is in a Terraform state file](/concepts/bulk-onboarding).
+
+## Begin a stack with one
+
+The name has two parts, the publisher and the provider:
+
+```bash
+ubx init --name payments --provider hashicorp/aws --set region=eu-west-1
+```
+
+Say a version with `@`, such as `hashicorp/aws@6.60.0`. Without one, ubx
+takes the newest and writes down which that is. It asks
+`registry.opentofu.org`, and downloads from there.
+
+An assistant takes ubx's own providers unless you say something else. So
+say it: "Use Terraform's provider for AWS."
+
+A stack can have both kinds. But two providers that have the same type,
+such as `aws_sqs_queue`, don't go together in one stack.
+
+## What you approve
+
+The program is somebody else's, and it runs on your machine. The page says
+so:
+
+```text
+== PROVIDERS THIS LETS IN (1) ==
+
+A provider is a program. ubx downloads it and runs it, on the machine that ubx runs on and as
+  the same user.
+One of Terraform's gets the credentials of that machine: all of its environment, but for the
+  secrets of the stack.
+ubx does not download or start one of those before the approval, so it has not checked the
+  settings that are below.
+
++ hashicorp/random 3.9.1
+    The program terraform-provider-random 3.9.1 from hashicorp, downloaded from
+      registry.opentofu.org.
+```
+
+ubx checks the signature of the download before it starts it.
+[What is checked](/concepts/provider-acquisition#what-is-checked).
+
+## Settings and login
+
+The settings are those of the provider's `provider` block in Terraform. ubx
+passes them on. If one is missing or wrong, you hear it from the provider
+at the first plan.
+
+With `--set` a value is text. For a list, a block with more in it, or a
+secret, begin the stack with an assistant.
+
+The provider finds its login as it does with Terraform. It sees the whole
+environment, except for the values of your secrets. If it needs one of
+those, name the secret in the settings:
+
+```json
+{
+  "stack": "payments",
+  "summary": "Add the database provider",
+  "settings": {
+    "secrets": { "add": ["pg_password"] },
+    "providers": {
+      "cyrilgdn/postgresql": {
+        "config": {
+          "host": "db.acme.example",
+          "password": { "$secret": { "name": "pg_password" } }
+        }
+      }
+    }
+  }
+}
+```
+
+That is the `plan` tool's form, and your assistant writes it. ubx reads the
+value from `UBX_SECRET_PG_PASSWORD`. A password that is written out is
+refused.
+
+## What is different
+
+- **A scan can't always say that nothing is there.** For ubx's own
+  providers, `not_found` means that nothing is there. One of Terraform's
+  doesn't say what identifies a resource, so the answer can be
+  `unreadable`, and the error names what to look it up with.
+- **A lookup takes other names**, often `id`.
+- **Types and attributes** are those of the Terraform documentation.
+
+## Newer versions
+
+ubx stays on the version in the settings.
+[`ubx providers check`](/cli-reference/providers) says whether there is a
+newer one:
+
+```bash
+ubx providers check
+```
+
+```text
+hashicorp/random: 3.6.0 -> 3.9.1 available
+```
+
+To move to it, ask your assistant to change the version in the settings.
+You approve that like any other change.

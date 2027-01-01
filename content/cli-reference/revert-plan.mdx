@@ -1,13 +1,12 @@
 ---
 title: "ubx revert-plan"
-description: "Emit the reconciliation steps for an accepted revert, never applies anything itself."
+description: "List what a revert would put back, without changing anything."
 ---
 
-Once a `drift_revert` proposal is accepted, someone still has to
-actually make the correction happen in the real cloud. `ubx revert-plan`
-never does that itself, it emits exactly what needs to happen: a
-human-readable list of every changed attribute, from its current
-(drifted) value back to the value the ledger records.
+A `drift_revert` is a proposal that puts back what the ledger recorded,
+after somebody changed a resource outside ubx. `ubx revert-plan` lists
+what that means: every attribute, with the value it has and the value it
+should get. It changes nothing.
 
 ## Usage
 
@@ -15,42 +14,36 @@ human-readable list of every changed attribute, from its current
 ubx revert-plan <proposal-id> [flags]
 ```
 
-## Examples
+The proposal has to be in the ledger already, for example with
+[`ubx accept`](/cli-reference/accept).
+
+## Example
 
 ```bash
-ubx revert-plan 2ab01fbf11e1
+ubx revert-plan afba42610bcc
 ```
 
-```bash
+```text
 --- plan ---
-s.aws_instance.web: ami: "ami-new" -> "ami-old"
-s.aws_instance.web: instance_type: "t3.large" -> "t3.medium"
+payments.aws_sqs_queue.orders: visibility_timeout: 60 -> 30
 
-make the correction above in cloud via your own tooling; ubx never makes it for you
+nothing was changed. To make the correction above: ubx ship afba42610bcc
 ```
 
 ## Flags
 
-<ResponseField name="--ledger-dir" type="string" default=".">
-  Root directory containing `ledger/` and `.ubx/` (default `.`).
-</ResponseField>
-
-<ResponseField name="--stack" type="string">
-  Which stack's ledger to open. Required only for a remote ledger store.
+<ResponseField name="--ledger" type="string">
+  The stack's ledger: a directory, or the address of a remote store. Without it, what `UBX_LEDGER` says, or else the working directory.
 </ResponseField>
 
 ## Notes
 
-This command never writes a file and never touches real infrastructure,
-on purpose. Making the actual correction to the live resource is
-deliberately left to your own tooling, the executor's trust model
-doesn't yet extend to applying a revert automatically.
+A sensitive value is shown as `(redacted)`. ubx can't put that one back,
+because the ledger has only a fingerprint of it. Set it yourself.
 
-It exits `0` when the plan is emitted, and `2` on an error. It used to
-also offer a corrective `.tf` diff with `--tf-dir`, and exit `1` when
-some of it needed manual steps. That went with writeback: there are no
-source files for ubx to correct.
+It exits with `0` when it printed the list, and with `2` on an error.
 
 ## See also
 
 - [Drift, Adoption & Revert](/concepts/drift)
+- [`ubx ship`](/cli-reference/ship)

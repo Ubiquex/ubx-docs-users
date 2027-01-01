@@ -1,0 +1,55 @@
+---
+title: "Cloudflare"
+description: "Settings, login and the most used types of ubiquex/cloudflare."
+order: 7
+---
+
+```bash
+ubx init --name dns --provider ubiquex/cloudflare \
+  --set account_id=0123456789abcdef0123456789abcdef
+```
+
+## Settings
+
+| Setting | Needed | What it is |
+|---|---|---|
+| `account_id` | yes | The account where new resources are made, 32 digits and letters. It is in the address of the dashboard: `dash.cloudflare.com/<account_id>`. |
+
+One resource can be in another account. It has the attribute `account_id`
+for that, unless it belongs to a zone. Then it names the zone.
+
+## Login
+
+ubx reads one variable, `CLOUDFLARE_API_TOKEN`. You make a token in the
+dashboard, under My Profile, API Tokens. Give it only the rights that the
+stack needs.
+
+If it isn't set, a call says so:
+
+```text
+no login for Cloudflare: CLOUDFLARE_API_TOKEN isn't set. Set CLOUDFLARE_API_TOKEN. The
+  Cloudflare dashboard makes one under My Profile, API Tokens
+```
+
+The older global API key with an email address doesn't work.
+
+## Find a type
+
+Ask your assistant in your own words, such as "we need a DNS record for the shop". It looks that up with
+its `schema` tool. These are the types that people use most:
+
+| You want | Type |
+|---|---|
+| A domain | `cloudflare_zone` |
+| A DNS record | `cloudflare_dns_record` |
+| A Worker | `cloudflare_worker` |
+| A static website | `cloudflare_pages_project` |
+| Object storage (R2) | `cloudflare_r2_bucket` |
+| A tunnel to a server of yours | `cloudflare_tunnel` |
+| A login in front of an internal app | `cloudflare_access_app` |
+| Firewall, redirect and cache rules | `cloudflare_zone_ruleset` |
+
+A type is named after the thing. An assistant finds the others, and the
+attributes of each.
+
+[Known limits](/concepts/known-limits) says what ubx can't do yet.

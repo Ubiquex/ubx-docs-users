@@ -1,94 +1,80 @@
 ---
 title: "Auditing your own history"
-description: "Real metrics, per-attribute blame, referenceable addresses, and full-chain verification."
+description: "Count what happened, ask who set a value, and check the whole ledger."
 ---
 
-By now your ledger has real history, from every earlier tutorial. This
-one reads it back four real ways.
+This uses the stack `payments` from
+[the first page](/tutorial/aws/first-resource), after a few changes and
+some [drift](/tutorial/drift). Your numbers will be others.
 
-## Real, computed metrics
+## Count
 
 ```bash
 ubx stats
 ```
 
-```bash
-ubx stats: 20 proposal(s) total
+```text
+ubx stats: 5 proposal(s) total
 
 By kind:
-  adoption: 16
   change: 3
-  drift_adopt: 1
+  drift_revert: 1
+  settings: 1
 
 Acceptance method:
-  local: 19 (95%)
-  pr_merge (removed method): 1 (5%)
+  local: 5 (100%)
 
-Signed-flow drift resolution: 100% (1 of 1 surfaced drift(s) resolved)
+Drift resolution: 100% (1 of 1 surfaced drift(s) resolved -- 0 adopted/superseded, 1 reverted, 0 still open)
+  …
+
+Mean time-to-decision: 9s (1 sample(s))
 ```
 
-Every number computed from your own real ledger, nothing asserted.
+[`ubx stats`](/cli-reference/stats) explains the lines.
 
-## Per-attribute provenance
+## Who set a value
 
-```bash
-ubx blame payments.aws_sqs_queue.pipeline-events
+If your assistant has [the ubx tools](/integrations/mcp), ask it:
+
+```text
+Which change set the timeout of the orders queue?
 ```
 
-```bash
-Blame  payments.aws_sqs_queue.pipeline-events
+Its `why` tool has every attribute, and the entry that set it. Without an
+assistant, this is in
+[the files of the ledger](/concepts/audit-surface#without-an-assistant).
 
-▸ 1 attribute(s) · set by 8224643bbbc5... (change) · ...
-    message_retention_seconds: 345600
+## What you can refer to
 
-▸ 3 attribute(s) · set by 45f63ce10849... (change) · ...
-    name: "pipeline-events"
-    fifo_queue: false
+```text
+What can another stack use from the orders queue?
 ```
 
-Not just "this resource changed", exactly which proposal set each
-specific value.
+The `stacks` tool lists the resources, and `schema` the attributes of a
+type. To use one in another stack, write a `$cross` in place of the value:
 
-## A referenceable inventory
-
-```bash
-ubx addresses --stack payments
+```json
+{ "$cross": { "ledger_dir": "/home/you/stacks/payments", "to": "payments.aws_sqs_queue.orders.arn" } }
 ```
 
-```bash
-payments.aws_sqs_queue.pipeline-events
-  provider: ubiquex/aws@1.0.0
-  @payments.aws_sqs_queue.pipeline-events.id (always present)
-  @payments.aws_sqs_queue.pipeline-events.arn (computed, known after ship)
-  @payments.aws_sqs_queue.pipeline-events.message_retention_seconds (always present)
-```
+If another stack does that, name it in the
+[settings](/concepts/orphan-protection) of this one, so that nobody
+destroys the queue by mistake.
 
-Every attribute already formatted as the literal `@...` form you'd
-paste directly into a document or diagram, if another stack ever needs
-to reference this queue.
-
-## Independent full-chain verification
+## Check the ledger
 
 ```bash
 ubx verify
 ```
 
-```bash
-verify: 20 proposal(s) checked
+```text
+verify: 5 proposal(s) checked
 chain: intact
-acceptance: 1 re-derived, 19 convenience-tier (local), 0 inconclusive
+acceptance: 0 re-derived, 5 convenience-tier (local), 0 inconclusive
 ```
-
-Every hash recomputed from scratch, every link re-checked.
-
-## What you just did
-
-You asked four genuinely different, real questions about your own
-infrastructure's history, and got real, independently-computed answers,
-never a dashboard's own interpretation of them.
 
 ## Next
 
 <Card title="The executor and real destroys" icon="skull" href="/tutorial/aws/executor">
-  Watch the real state machine handle a failure, then terminate something.
+  See how a change was applied, and then remove the queues.
 </Card>

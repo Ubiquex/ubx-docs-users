@@ -1,0 +1,105 @@
+---
+title: "Known limits"
+description: "What ubx v0.1.0 can't do yet, and what to do instead."
+order: 2
+---
+
+This page is about v0.1.0. Each limit says what you can do in the meantime.
+
+## ubx's own providers
+
+**They can't look something up** that the stack doesn't manage. Terraform
+calls that a data source. Write the ID into the change, or
+[take the thing into the stack](/cli-reference/scan#take-over-a-resource).
+
+**Some things on AWS have no type.** ubx works through Cloud Control, an API
+of AWS that doesn't cover everything. People ask most for FSx file
+systems, access keys of IAM users, and App Mesh. You can use
+[Terraform's provider](/providers/terraform) for AWS in a stack of its own.
+
+**You can't take over many resources at once.** `ubx scan --all --tfstate` and
+`ubx scan --discover` work only with
+[Terraform's providers](/providers/terraform). With ubx's own,
+[take them over one at a time](/cli-reference/scan#take-over-a-resource).
+
+**A missing login is noticed late.** You can plan a change and approve it,
+and only the apply says that there is no login. Nothing was changed then.
+Log in, and apply again. To find out before, try the cloud's own tool, such
+as `aws sts get-caller-identity`.
+
+**So is a wrong setting.** `ubx init` and the approval page take a region or
+a Datadog site that doesn't exist.
+[The first scan or apply](/concepts/stack-settings#what-is-checked-and-when)
+fails. Ask your assistant to change the setting.
+
+**Nothing tells you about a newer version.**
+[`ubx providers check`](/cli-reference/providers) looks only at Terraform's
+providers. No command changes a version either. Ask your assistant to
+[change the settings](/concepts/stack-settings#change-the-settings).
+
+## Secrets
+
+**A declared secret can't go into an ordinary attribute**, such as an
+environment variable. Use what the cloud has for it, such as Secrets Manager
+or a `secret_key_ref`.
+[With examples](/concepts/secrets#an-environment-variable-is-an-ordinary-value).
+
+**A secret that the cloud has made can't go to another resource.** Use a
+password of your own, or let the cloud keep it and refer to its place.
+[With examples](/concepts/secrets#a-generated-secret-cant-go-to-another-resource).
+
+### Secrets that are shown once
+
+Some APIs show a secret only in the answer to its creation. ubx couldn't
+keep it for you, so these have no type. Make them by hand, and
+[declare the value as a secret](/concepts/secrets#a-secret-that-is-shown-only-once).
+
+```text
+azure_insights_component_api_key
+cloudflare_access_service_token
+cloudflare_zone_access_service_token
+cloudflare_account_token
+cloudflare_user_token
+cloudflare_calls_sfu_app
+cloudflare_calls_turn_key
+cloudflare_realtime_sfu_app
+cloudflare_realtime_turn_key
+cloudflare_realtime_kit_meeting_participant
+datadog_dashboard_secure_embed
+datadog_personal_access_token
+datadog_service_account_access_token
+datadog_service_account_application_key
+datadog_synthetics_private_location
+digitalocean_spaces_key
+google_iam_service_account_key
+google_iam_workforce_pool_provider_scim_tenant_token
+google_firestore_database_user_cred
+```
+
+## Drift
+
+**ubx can't always tell that a thing was deleted and made again** under the
+same name, for example a bucket.
+[What it goes by](/concepts/drift#made-again-under-the-same-name).
+
+## Programs
+
+These are about [programs](/concepts/sdk-depth) in Go, TypeScript or Python.
+
+- **No `$join`.** A program can't put a reference into the middle of a text.
+  An assistant or an [intent file](/cli-reference/plan#write-an-intent-file)
+  can.
+- **Go and Python in one directory.** `ubx plan` of a Go program fails if a
+  Python `.venv` is in the same directory. Put each program into a directory
+  of its own.
+- **[`ubx render`](/cli-reference/render) has to run first**, before you keep
+  a change that somebody made by hand. Afterwards there is no difference to
+  write code from. It also needs exactly one program in the directory.
+- **[`ubx sdk gen`](/cli-reference/sdk) reads a file of its own** with the
+  list of providers. It is for people who maintain bindings.
+
+## See also
+
+- [ubx's own providers](/providers)
+- [Secrets](/concepts/secrets)
+- [Drift](/concepts/drift)

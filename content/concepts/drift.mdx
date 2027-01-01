@@ -1,58 +1,166 @@
 ---
 title: "Drift, Adoption & Revert"
-description: "The honest response when reality and the ledger disagree."
+description: "What to do when the cloud and the ledger disagree."
 ---
 
-The ledger only knows what it was explicitly told. If someone changes a
-real resource by hand, outside ubx entirely, the ledger has no idea
-until something goes looking for the difference. That gap, between what
-the ledger believes and what's actually true right now, is called
+The ledger knows what went through ubx. If somebody changes a resource in
+the cloud console, the ledger doesn't know. The difference is called
 drift.
 
-## How it works
+## Finding it
 
-`ubx status` and `ubx scan` read a resource's real, live state and
-compare it, attribute by attribute, against what the ledger last
-recorded for it. Any mismatch is drift, and it's never silently ignored.
-
-```bash
-ubx scan --propose both
-```
+An assistant finds it with its `scan` tool, which reads the live resources
+and compares them with the ledger. You get the values on both sides. On the
+command line, `ubx scan` does the same:
 
 ```bash
-! payments.aws_sqs_queue.pipeline-events drifted
-  message_retention_seconds: 86400 -> 1209600
-  next: ubx ship <adopt-hash>   (accept the new value)
-       ubx ship <revert-hash>  (restore the signed value)
+ubx scan
 ```
 
-Once drift is found, there are exactly two honest responses, drafted
-side by side:
+```text
+drifted: payments.aws_sqs_queue.orders
+    ~ visibility_timeout: 30 -> 60
+    next: ubx scan --type aws_sqs_queue --name orders --propose adopt  (to keep this. Or
+      --propose revert, to undo it)
 
-- **Adopt**: accept the real value as the new truth. This only updates
-  the ledger's own memory, nothing on the actual infrastructure changes.
-- **Revert**: undo the drift, restoring the infrastructure to match what
-  was originally signed off on.
+1 resource(s) scanned, 1 drifted
+```
 
-## Why silently "fixing" drift automatically doesn't work
+Neither of them changes a resource or saves a plan.
 
-A tool that automatically reverted anything unexpected, without asking,
-would fight real, intentional changes that just happened to be made
-outside it, an emergency fix at 2am, say. A tool that automatically
-adopted everything would let unreviewed changes quietly become the new
-accepted baseline with nobody ever actually deciding that was okay.
-Neither guess is safe to make on your behalf.
+A script can use the [exit code, or `--json`](/cli-reference/scan#in-a-script).
 
-## What this actually looks like
+## What is no drift
 
-Where a real audit backend like CloudTrail is available, `ubx why`
-names who actually made the change, not just that something changed.
-See [Attribution](/concepts/attribution) for the full mechanism and a
-real, worked example.
+Some values only the cloud sets: an `etag`, a status, the time of the last
+update. They change by themselves, and nobody has to have done anything. So
+ubx calls the resource unchanged, and names them on a line of their own:
 
-## Why it matters
+```text
+set by the provider: payments.aws_iam_managed_policy.read: attachment_count, update_date -- no
+  drift, because nobody else can set these
+```
 
-Drift is the honest name for "reality and the ledger disagree." Naming
-it plainly, and requiring an explicit human decision either way, means
-nothing about your real infrastructure's history is ever quietly
-assumed or guessed at.
+An assistant gets the same list as `server_set`. There is nothing to
+settle. A change or a destroy that you approved before goes through.
+
+## Two answers
+
+- **Keep it.** The ledger records what is there now. The resource is not
+  touched.
+- **Undo it.** ubx puts back what the ledger recorded, and overwrites what
+  somebody changed.
+
+Both are proposals, and a person approves either one. ubx never chooses
+for you. A change by hand can be a mistake, or the fix that somebody made
+at two in the morning.
+
+### With an assistant
+
+Ask it to scan the stack, and say which of the two you want. It calls
+`plan` with `reconcile`, and you get an approval page that shows both
+values:
+
+```text
+~ undo shop.aws_sqs_queue.orders
+    What the ledger recorded wins: applying this puts it back, and overwrites what somebody
+      changed outside ubx.
+    visibility_timeout: recorded 30, live 60
+```
+
+If you keep the change, your approval is all it takes. If you undo it, the
+assistant applies the plan after you approved.
+
+### On the command line
+
+`ubx scan --propose both` writes both proposals, and you ship one:
+
+```text
+Drift found  payments.aws_sqs_queue.orders
+
+  drift_adopt   b1584a780d07     record-only · records what is there now
+      ~ 1 attribute(s) changed: visibility_timeout
+  drift_revert  afba42610bcc     restores the ledger's own recorded state
+      ~ 1 attribute(s) changed: visibility_timeout
+
+  saved to plan store            next: ubx ship b1584a780d07  (or afba42610bcc)
+
+
+1 resource(s) scanned, 1 drifted, 2 proposal(s) saved
+```
+
+`drift_adopt` keeps the change, and `drift_revert` undoes it. Shipping a
+`drift_revert` really changes the resource.
+
+## When it counts
+
+A kept change counts as soon as it is approved. An undo counts once it is
+applied. Until then the ledger still holds the old value, and a scan still
+finds the difference.
+
+If the resource changes once more before you approve or apply, ubx refuses
+and asks for a new plan. You can't settle drift while an apply of the same
+stack is running.
+
+## When a resource is gone
+
+A scan reports a resource that the provider can't find as `not_found`. An
+assistant can propose to record it as gone. You approve, and `apply` looks
+once more before it writes that down. Nothing is destroyed.
+
+To get the resource back, record it as gone first. Then plan a new create,
+or a [restore](/cli-reference/mcp#go-back-to-an-earlier-state).
+
+For [ubx's own providers](/providers), `not_found` means that nothing is
+there. Still check that you are logged in to the right account. Say
+which one it has to be in the [settings](/concepts/stack-settings), and ubx
+checks that for you.
+
+[One of Terraform's providers](/providers/terraform#what-is-different) may
+answer in a way that leaves it open. The scan then says `unreadable`, and
+nothing is recorded as gone.
+
+## Made again under the same name
+
+Somebody deletes a resource, and makes a new one with the same name. At
+first sight that looks like the old one with a few changes. ubx tells them
+apart by what a cloud gives a thing only once, such as its ID or the time
+it was made:
+
+```text
+drifted: payments.kubernetes_core_config_map.settings
+    payments.kubernetes_core_config_map.settings is not the one that the ledger has any more:
+      it has another value for metadata.creation_timestamp and metadata.uid, which is given to
+      a thing once. So that one is gone, and another was made under the same name
+    ~ data.LOG_LEVEL: "info" -> "debug"
+    …
+```
+
+An assistant gets these attributes as `made_anew`, and should tell you. ubx
+doesn't change or destroy the new one until you have approved to keep it.
+After that the ledger has the new one, and you can go on as usual.
+
+**ubx can't always tell.** An S3 bucket has no ID besides its name, and
+neither have many resources of Azure. If somebody deletes such a bucket and
+makes it again with the same settings, a scan says `clean`, and a destroy
+would hit the new one. So say in your team when you replace something by
+hand.
+
+## What a scan can't see
+
+`clean` covers what the provider returned. Some values it never returns,
+such as passwords. ubx lists those as `not known`. An ordinary attribute
+that a provider doesn't return can come back just as ubx sent it, and a
+change to that is not seen.
+
+## Who did it
+
+If the cloud has an audit log that ubx can read, such as CloudTrail, the
+scan names who made the change. The ledger keeps that. See
+[Attribution](/concepts/attribution).
+
+## See also
+
+- [`ubx scan`](/cli-reference/scan)
+- [Known limits](/concepts/known-limits)
+- [`ubx mcp`](/cli-reference/mcp#find-and-settle-drift)

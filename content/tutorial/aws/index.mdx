@@ -1,27 +1,28 @@
 ---
 title: "AWS"
-description: "The full lifecycle against real AWS infrastructure."
+description: "From the first queue to taking over what is there, and removing it again."
 ---
 
-Five tutorials, from your first connected resources to watching the
-executor's own state machine handle a real failure.
+Five tutorials. The first and the last two use ubx's own
+[AWS provider](/providers/aws). The two in between are about resources that
+ubx didn't make, and need Terraform's provider.
 
 <Card title="1. Your first AWS resources" icon="link" href="/tutorial/aws/first-resource">
-  A real queue and a real IAM role, wired together with a reference.
+  Two queues, and one of them uses the address of the other.
 </Card>
 
 <Card title="2. Onboarding existing infrastructure" icon="download" href="/tutorial/aws/onboarding">
-  Bring real, already-existing AWS resources under the ledger.
+  Take over what is in a Terraform state file.
 </Card>
 
 <Card title="3. Cloud-side discovery" icon="magnifying-glass" href="/tutorial/aws/discovery">
-  Find resources by tag, no state file at all.
+  Find resources by tag, without a state file.
 </Card>
 
 <Card title="4. Auditing your own history" icon="chart-line" href="/tutorial/aws/audit">
-  Real metrics, per-attribute blame, and full-chain verification.
+  Read back what happened, and check it.
 </Card>
 
 <Card title="5. The executor and real destroys" icon="skull" href="/tutorial/aws/executor">
-  Watch the real state machine, then terminate something for real.
+  See how a change was applied, and then remove the queues.
 </Card>

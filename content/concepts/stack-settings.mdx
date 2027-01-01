@@ -1,0 +1,160 @@
+---
+title: "Settings of a Stack"
+description: "What a stack is: its name, its providers and the names of its secrets. They are in its ledger, and a person approves each change of them."
+---
+
+ubx has no config file. What a stack is, is the first thing in its
+[ledger](/concepts/ledger), and a person approves it like any other change.
+
+The settings have:
+
+- The **name** of the stack. It keeps that for good.
+- Its **providers**, each with an exact version and its own settings, such
+  as the region. [ubx's own providers](/providers) each have a page.
+- The **names of its secrets**. [Their values](/concepts/secrets) are never
+  there.
+- Its **known dependents**: the ledgers of other stacks that
+  [may need something from this one](/concepts/orphan-protection).
+- Where the **audit log of a Kubernetes cluster** is, if it has one.
+  [What that is for](/tutorial/kubernetes/attribution).
+
+Two things are not in it, because they depend on the machine: where the
+ledger is, and the values of secrets and logins.
+
+## Begin a stack
+
+With an assistant, make an empty directory and
+[serve it](/integrations/mcp). Say what the stack is for. The assistant
+proposes the settings, and you approve them on the page.
+
+Without one, [`ubx init`](/cli-reference/init) does the same in a terminal:
+
+```bash
+mkdir -p ~/stacks/payments && cd ~/stacks/payments
+ubx init --name payments --provider ubiquex/aws --set region=eu-central-1
+```
+
+Nothing of the stack exists before you approve. No program of anybody
+else's is downloaded or started before that either. For one of ubx's own
+providers, ubx downloads the schema and starts its own program on it, to
+check the settings. That program gets no login.
+
+## Read the settings
+
+The page on which you approve them lists them. Later, an assistant finds
+them with the `state` tool:
+
+```json
+"settings": {
+  "proposal_id": "d6a9b1a490f843f82c96c848531c49c67c7096692c99802304ed48573d1da331",
+  "providers": {
+    "aws": {
+      "source": "ubiquex/aws",
+      "version": "5.0.0",
+      "config": { "region": "eu-central-1" }
+    }
+  },
+  "secrets": ["db_password"]
+}
+```
+
+## Change the settings
+
+Ask your assistant, for example "work in Ireland from now on" or "add a
+secret for the database password". No command changes them. The page shows
+what changes and what stays:
+
+```text
+This changes no infrastructure. It records a change of the settings of stack shop.
+
+== SETTINGS ==
+
+providers.aws.config.region
+  before  "eu-central-1"
+  after   "eu-west-1"
+
+These stay as they are:
+    providers.aws.kind = "ubx"
+    providers.aws.name = "aws"
+    providers.aws.source = "ubiquex/aws"
+    providers.aws.version = "5.0.0"
+    secrets = ["db_password"]
+```
+
+Your approval is all there is to it. Nothing has to be applied, and a
+running `ubx mcp` goes by the new settings from its next call. You don't
+have to restart it.
+
+Your resources stay where they are. Another region is for what you create
+from then on.
+
+### What happens to other plans
+
+- **A plan that waits for approval** can't be approved any more. Plan it
+  again.
+- **A change that is approved and not applied yet** isn't applied any more
+  if its provider has another version or other settings now:
+
+  ```text
+  not applied: proposal 6eb37fa0d4d0afa7d833c0206c849eada297680cc9a060dcc8748ee85c2af74e:
+    the stack has other settings for a provider than this proposal says: region of provider
+    "aws" is not what it was when this was planned and approved. Plan the change again and
+    have that approved, or set it back
+  ```
+
+  The assistant hears about such changes when it plans the settings, and
+  should tell you before you approve.
+
+## What is checked, and when
+
+**Before you approve**, for ubx's own providers: that each setting exists,
+that it is the right kind of value, and that none is missing that has to be
+there.
+
+```text
+init: nothing was planned: --set regoin: none of the providers has a setting regoin. the
+  provider aws 5.0.0 does not take these settings: region has to be said, and is not there …
+```
+
+**At the first scan or apply**: whether the value can be right. A plan of a
+new resource doesn't notice it yet.
+
+```text
+the setting region can't be "frankfurt": it has to be a region of AWS, such as eu-central-1,
+  us-gov-west-1 or cn-north-1. …
+```
+
+A region that looks right and doesn't exist, such as `eu-nowhere-9`, gets
+further. Then the apply fails, because nobody answers at that address.
+
+**At the first request to the cloud**: whether there is a login, and
+whether it is for the account that the settings name.
+
+[One of Terraform's providers](/providers/terraform) isn't started before
+you approve, so ubx can't check its settings before that.
+
+## Settings that stay
+
+Some settings can't change while the stack has resources of that provider.
+They say which account or which server the resources are in, and with
+another one ubx would look for them in the wrong place.
+
+| Provider | Stays |
+|---|---|
+| AWS | `account_id` |
+| Azure | `tenant_id` |
+| Datadog | `site` |
+| DigitalOcean | `team_uuid` |
+| GitHub | `server` |
+| Kubernetes | `server` |
+
+A provider can't be taken out of the settings either, as long as the stack
+has something of it. For another value beside the one you have, start
+another stack.
+
+## See also
+
+- [`ubx init`](/cli-reference/init)
+- [ubx's own providers](/providers)
+- [Where providers come from](/concepts/provider-acquisition)
+- [Secrets](/concepts/secrets)

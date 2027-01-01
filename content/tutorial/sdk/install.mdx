@@ -1,49 +1,36 @@
 ---
 title: "Installation & Setup"
-description: "Real install commands, real versions, per language."
+description: "What each language needs, and a first program in each."
 ---
 
-Every SDK language needs exactly two real, published packages: the
-shared **runtime** (`stack`/`resource`/`intent`/`secret`, the
-serializer that maps your program's config back to a provider's real
-wire attribute names) and a provider's own **bindings** (the typed
-resource classes themselves, e.g. `sqs.Queue`, generated directly from
-a real provider schema). Neither works alone: the runtime has no idea
-what an SQS queue looks like, and bindings have no `resource()`/
-`stack()` to call. Every SDK reference page's own example imports both,
-for exactly this reason.
+You need two packages for each language: the runtime, which has `stack`
+and `resource`, and the bindings of a provider, which have the types, such
+as `sqs.Queue`. The bindings bring the runtime with them, so you install
+one package.
 
-Versions below were fetched directly from each real registry on
-2026-09-08, and every install command and hello world on this page was
-run before it was written down. Registries move; check the registry
-itself before treating a version here as current.
+ubx runs your program in a sandbox. It uses a tool for that, and the tool
+has to be in your `PATH`:
+
+| Language | Tools |
+|---|---|
+| Go | `go`, and on Linux also `bwrap` from the package bubblewrap |
+| TypeScript | [`deno`](https://deno.com) |
+| Python | [`wasmtime`](https://wasmtime.dev) |
+
+[Begin a stack](/tutorial/setup/install) first, and run the commands
+below in its directory.
 
 ## Go
 
-**Requirements**: Go 1.26.3 or newer, confirmed from `ubx-sdk-go`'s own
-published `go.mod` `go` directive.
-
-**Install** (the bindings module declares the runtime as its own real
-dependency, so one `go get` pulls both):
+You need Go 1.26.3 or newer.
 
 ```bash
 go mod init payments
 go get github.com/ubiquex/ubx-sdk-aws/sdk/go/v3
 ```
 
-Versions this resolves, confirmed against the Go module proxy: bindings
-`github.com/ubiquex/ubx-sdk-aws/sdk/go/v3` v3.0.1, runtime
-`github.com/ubiquex/ubx-sdk-go` v0.2.0.
-
-Two things about that module path are easy to get wrong. The bindings
-live in a subdirectory module of their repo, which is where the
-`/sdk/go` comes from. The trailing `/v3` is Go's own rule that a module
-carries its major version in its path from v2 onward, and it is not
-optional: `go get` without it resolves the last release that had no
-suffix, which is v1.0.0, and it does so silently with no error and no
-warning. If you find yourself with v1 bindings, this is why.
-
-**Hello world**:
+Don't leave out the `/v3`. Without it, Go takes an old version and doesn't
+warn you.
 
 ```go
 package main
@@ -55,9 +42,10 @@ import (
 
 func main() {
 	ubx.Main(ubx.Stack("payments", func() {
-		ubx.Intent(ubx.IntentInfo{Summary: "hello, ubx"})
-		ubx.Resource(sqs.Queue, "example", sqs.QueueConfig{
-			QueueName: "example",
+		ubx.Intent(ubx.IntentInfo{Summary: "A queue for orders"})
+		ubx.Resource(sqs.Queue, "orders", sqs.QueueConfig{
+			QueueName:         "acme-orders",
+			VisibilityTimeout: 30,
 		})
 	}))
 }
@@ -65,71 +53,47 @@ func main() {
 
 ## TypeScript
 
-**Requirements**: Node.js 22.x or newer, the version every published
-repo's own CI builds and publishes against.
-
-**Install** (the bindings package declares the runtime as its own real
-dependency, so one `npm install` pulls both):
+You need Node.js 22 or newer, to install the package.
 
 ```bash
 npm install @ubx/sdk-aws
 ```
-
-Versions this resolves, confirmed against the npm registry: bindings
-`@ubx/sdk-aws` 3.0.1, runtime `@ubx/sdk` 1.0.2.
-
-TypeScript publishes to npm rather than JSR. npm has no protocol
-specifier that resolves inline the way `jsr:` does under Deno, so
-installing first is required, not optional, before the bare import
-below resolves.
-
-**Hello world**:
 
 ```typescript
 import { stack, intent, resource } from "@ubx/sdk";
 import { Queue } from "@ubx/sdk-aws/aws/sqs/queue";
 
 export default stack("payments", () => {
-  intent({ summary: "hello, ubx" });
-  resource(Queue, "example", {
-    queueName: "example",
+  intent({ summary: "A queue for orders" });
+  resource(Queue, "orders", {
+    queueName: "acme-orders",
+    visibilityTimeout: 30,
   });
 });
 ```
 
 ## Python
 
-**Requirements**: Python 3.9 or newer, confirmed from `ubx-sdk`'s own
-`requires_python` metadata on PyPI.
-
-**Install** into a virtualenv (the bindings package declares the runtime
-as its own real dependency, so one `pip install` pulls both):
+You need Python 3.9 or newer.
 
 ```bash
 python3 -m venv .venv
 ./.venv/bin/pip install ubx-sdk-aws
 ```
 
-The virtualenv is not optional. `ubx plan` evaluates your program in a
-sandbox that can only see directories it is given, and it finds your
-packages by looking for a `.venv` or `venv` beside your program, or in a
-parent directory. A system-wide or `--user` install is not visible to
-it, and the program will fail with `ModuleNotFoundError` on its first
-import.
-
-Versions this resolves, confirmed against PyPI: bindings `ubx-sdk-aws`
-3.0.1, runtime `ubx-sdk` (imported as `ubx_sdk`) 0.2.1.
-
-**Hello world**:
+The virtual environment has to be there. The sandbox sees only the
+directory of your program, and a `.venv` or `venv` in it or above it. It
+doesn't find a package that is installed for the whole machine.
 
 ```python
 import ubx_sdk as ubx
 from ubx.aws.sqs import Queue, QueueConfig
 
 def describe():
-    ubx.intent("hello, ubx")
-    ubx.resource(Queue, "example", QueueConfig(
-        queue_name="example",
+    ubx.intent("A queue for orders")
+    ubx.resource(Queue, "orders", QueueConfig(
+        queue_name="acme-orders",
+        visibility_timeout=30,
     ))
 
 if __name__ == "__main__":
@@ -139,24 +103,8 @@ if __name__ == "__main__":
 ## Next
 
 <Card title="Write your first program" icon="hammer" href="/tutorial/sdk/first-program">
-  The full walkthrough: resolve this same program and ship a real resource.
+  Plan this program, and ship the queue.
 </Card>
 
-Per-resource reference for every provider lives on the
-[provider documentation site](https://providers.ubiquex.io), which
-carries its own search and is versioned per SDK release.
-
-<CardGroup cols={2}>
-  <Card title="AWS" icon="cube" href="https://providers.ubiquex.io/aws">
-    Every AWS resource and data source, typed bindings in every language.
-  </Card>
-  <Card title="Google Cloud" icon="cube" href="https://providers.ubiquex.io/google">
-    Every Google Cloud resource and data source, typed bindings in every language.
-  </Card>
-  <Card title="Azure" icon="cube" href="https://providers.ubiquex.io/azure">
-    Every Azure resource and data source, typed bindings in every language.
-  </Card>
-  <Card title="Kubernetes" icon="cube" href="https://providers.ubiquex.io/kubernetes">
-    Every Kubernetes resource and data source, typed bindings in every language.
-  </Card>
-</CardGroup>
+Every type of every provider is on the
+[provider reference site](https://providers.ubiquex.io).

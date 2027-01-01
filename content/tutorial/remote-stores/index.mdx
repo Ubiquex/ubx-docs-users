@@ -1,15 +1,15 @@
 ---
 title: "Remote Ledger Stores"
-description: "A real S3, GCS, or Azure Blob-backed ledger, shared safely across a team."
+description: "Keep a ledger in a bucket, and share it with your team."
 ---
 
-Two tutorials: pointing a stack at a real remote store, and proving the
-real concurrency protection with two competing writers.
+Two tutorials. The first puts a ledger into a bucket. The second shows what
+happens when two people change the same stack at the same moment.
 
 <Card title="1. Setting up a remote store" icon="database" href="/tutorial/remote-stores/setup">
-  Point a stack at a real S3, GCS, or Azure Blob bucket instead of local git.
+  Begin a stack whose ledger is in S3.
 </Card>
 
-<Card title="2. A real concurrent write" icon="people-arrows" href="/tutorial/remote-stores/concurrency">
-  Two writers, one bucket, and the real CAS protection that resolves it.
+<Card title="2. Two people at once" icon="people-arrows" href="/tutorial/remote-stores/concurrency">
+  One is first, and the other has to plan again.
 </Card>

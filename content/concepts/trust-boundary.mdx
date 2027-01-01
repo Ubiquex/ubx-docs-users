@@ -1,73 +1,71 @@
 ---
 title: "The Trust Boundary"
-description: "SDK code describes intent. It never has execution authority."
+description: "An assistant or a program can propose a change. Only a person can approve it."
 ---
 
-A real question has to be answered up front for any system that turns
-code into real infrastructure: what happens if the code is wrong, or
-makes an assumption you'd never have agreed to? The answer in ubx is
-structural, not a policy someone could forget to follow: your SDK
-program can never actually apply anything. It can only describe intent.
+Your infrastructure code can be wrong, and so can an AI assistant. ubx
+keeps two things apart: describing a change, and deciding that it happens.
 
-## How it works
+## Who can do what
 
-Your `resource(...)` calls run in a sandboxed evaluator and produce a
-draft, an unsigned proposal, sitting in `.ubx/plans/`. That's the entire
-job. Resolving and shipping are two completely separate steps in the
-code, and nothing lets a draft skip straight to becoming real.
+**An assistant proposes.** Through [`ubx mcp`](/cli-reference/mcp) it can
+read your stacks and make a plan. It can also ask ubx to apply one, but
+that does nothing until a person has approved it. It has no tool to
+approve.
 
-An SDK program can carry real, explicit assumptions and defaults, the
-same intent/v1 wire fields a hand-written intent file can also set
-directly. None of that stays hidden. Every one of those choices gets
-written directly into the receipt you see before shipping.
+**A program proposes.** An SDK program in Go, TypeScript or Python runs in
+a sandbox, without network and without your files. All it can do is
+describe resources. The result is a plan in `.ubx/plans/`.
+
+**A person approves.** You do it on the approval page, or by typing `yes`
+in a terminal:
 
 ```bash
-ubx plan create_platform.go
+ubx ship 45f63ce10849
 ```
 
-```bash
-AI defaults, you are signing these:
-  message_retention_seconds: defaulted to 86400 (1 day),
-    not stated in your program
-
-Ship payments · +1 create(s)
-Only 'yes' accepted:
-```
-
-## Why "just trust the code" doesn't work
-
-A system where a program could resolve and apply a change in one step
-means every mistake, every wrong assumption, every bug, goes straight
-into your real infrastructure with nobody having actually looked at it.
-Even carefully reviewed code is sometimes wrong, and "usually right"
-isn't a real safety guarantee for something that can delete a database.
-
-## What this actually looks like
-
-Whatever produced the resource definitions, the exact same confirmation
-is required before anything ships:
-
-```bash
-ubx ship 45f63ce10849...
-```
-
-```bash
-Ship payments · +1 create(s)
+```text
+Ship  payments · 2m old · +1 create(s) ~0 change(s) -0 terminate(s)
 Only 'yes' accepted: yes
 ```
 
-The `ship` command has no idea, and doesn't care, what produced the
-draft it's about to apply. The ceremony is identical either way.
+It makes no difference what produced the plan. You see the change itself
+both times. What the author says about it is marked as unchecked on the
+page.
 
-## Why it matters
+## What you approve is what happens
 
-Describing what you want, turned into a well-formed first draft, is a
-separate job from deciding to make something real. The second one still
-belongs entirely to a person, every single time, with every assumption
-laid out plainly first.
+A plan has a hash that is made from its content. Your approval belongs to
+that hash. If one character of the plan changed, it would be another plan,
+and nobody would have approved that one.
 
-Markdown and chat used to also produce drafts here, via an LLM instead
-of your own code, and this same boundary held for them too -- an LLM
-could draft, but never apply. Both are gone now (see
-[Authoring a Stack](/concepts/mediums) for why); the boundary itself
-didn't change, only what's on the drafting side of it.
+Before ubx applies anything, it checks the approval, the ledger, and what
+is there now. If a resource changed after the plan was made, ubx refuses
+to touch it, and you get to see a new plan.
+
+Secrets are the exception. You approve the
+[name of a secret](/concepts/secrets), and its value is read at apply.
+
+## Where it ends
+
+ubx can't tell who sits at your machine. An approval on the page says that
+someone at the machine approved, and names nobody. Nor is an approval
+signed. It is an entry in the ledger, and whoever can write to the ledger's
+files [can change it](/concepts/verification#what-it-cant-see).
+
+ubx doesn't stop an assistant that has cloud credentials and a shell from
+calling the cloud itself: what it gives you is a record of the approval of
+every change that is made through ubx.
+
+A program that can run commands on your machine can do what you can do
+there. It could type `yes` into `ubx ship` too. If your assistant can run
+any command without asking you, the boundary is only as good as the
+permissions you gave it. Don't let it run `ubx ship` and `ubx accept` by
+itself, and keep the cloud credentials out of its reach. [ubx on a remote machine](/integrations/mcp-remote) helps
+with that.
+
+## See also
+
+- [MCP Server](/concepts/mcp-server)
+- [Authoring a Stack](/concepts/mediums)
+- [The Proposal](/concepts/proposal)

@@ -1,0 +1,111 @@
+---
+title: "Kubernetes"
+description: "Settings, login and the most used types of ubiquex/kubernetes."
+order: 5
+---
+
+```bash
+ubx init --name web --provider ubiquex/kubernetes \
+  --set server=https://10.0.0.1:6443 --set namespace=shop
+```
+
+## Settings
+
+| Setting | Needed | What it is |
+|---|---|---|
+| `server` | yes | The address of the cluster's API server. `kubectl config view --minify` prints it as `server`. |
+| `namespace` | no | The namespace for new resources that name none. |
+
+`server` can't change while the stack has resources in the cluster:
+
+```text
+the setting server of the provider kubernetes can't be changed while the stack has 1 resource
+  of it: web.kubernetes_core_config_map.c. Leave the setting as it is, or destroy what the
+  stack has of the provider first. For another value beside this one, start another stack
+```
+
+One resource can be in another namespace. It names it in
+`metadata.namespace`.
+
+## Login
+
+ubx reads your kubeconfig: the files in `KUBECONFIG`, or else
+`~/.kube/config`. It takes the context whose cluster is at `server`. **The
+current context doesn't matter**, so switching it can't send a change to
+the wrong cluster.
+
+If ubx runs inside the cluster, it takes the service account of its pod.
+
+If there is no context for the cluster, a call says so:
+
+```text
+no login for this Kubernetes cluster: no context in /home/you/.kube/config has a cluster at
+  https://k8s.acme.example. `kubectl config get-contexts` lists the clusters that you have a
+  login for. The tool of a cluster adds one, such as `aws eks update-kubeconfig`, `az aks
+  get-credentials` or `gcloud container clusters get-credentials`
+```
+
+### A cluster on EKS
+
+The kubeconfig of an EKS cluster runs `aws eks get-token` to get a login.
+ubx gives that program only the variables that the Kubernetes provider
+declares, and your AWS keys are not among them. It finds a profile, and it
+doesn't find keys that are only in `AWS_ACCESS_KEY_ID`.
+
+If you only have keys in variables, put them into a profile, and name that
+in the kubeconfig:
+
+```yaml
+users:
+  - name: my-cluster
+    user:
+      exec:
+        command: aws
+        args: ["eks", "get-token", "--cluster-name", "my-cluster"]
+        env:
+          - name: AWS_PROFILE
+            value: my-profile
+```
+
+### The certificate of the cluster
+
+ubx checks the certificate of the API server against the
+`certificate-authority` in your kubeconfig. kind, minikube, k3d and Docker
+Desktop write it there for you.
+
+**A cluster whose certificate isn't valid is refused.**
+`insecure-skip-tls-verify` doesn't change that, because your login would go
+to whoever answers. If only the name is wrong, because you reach the
+cluster by another name than the one in its certificate, write the right
+one into the kubeconfig as `tls-server-name`.
+
+## Find a type
+
+Ask your assistant in your own words, such as "run this every night". It looks that up with
+its `schema` tool. These are the types that people use most:
+
+| You want | Type |
+|---|---|
+| An app that runs in containers | `kubernetes_apps_deployment` |
+| An address for an app | `kubernetes_core_service` |
+| A hostname that leads to an app | `kubernetes_networking_ingress` |
+| Configuration values | `kubernetes_core_config_map` |
+| A password or a key | `kubernetes_core_secret` |
+| A namespace | `kubernetes_core_namespace` |
+| Something that runs on a schedule | `kubernetes_batch_cron_job` |
+| A database or another app with its own disk | `kubernetes_apps_stateful_set` |
+| A disk | `kubernetes_core_persistent_volume_claim` |
+| More pods under load | `kubernetes_autoscaling_horizontal_pod_autoscaler` |
+
+### Names of types
+
+A type is named after the API group and the kind. The attributes are those
+of a manifest in small letters with underscores, so `containerPort` is
+`container_port`. An assistant finds them.
+
+[Known limits](/concepts/known-limits) says what ubx can't do yet.
+
+## Next
+
+- [Your first Kubernetes resources](/tutorial/kubernetes/first-resource)
+- [Who changed a Kubernetes resource](/tutorial/kubernetes/attribution)

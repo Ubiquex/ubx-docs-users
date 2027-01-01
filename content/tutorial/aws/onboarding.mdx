@@ -1,63 +1,55 @@
 ---
 title: "Onboarding existing infrastructure"
-description: "Bring real, already-existing AWS resources under the ledger."
+description: "Take over what Terraform made, with one approval."
 ---
 
-Real infrastructure managed by Terraform for years can join ubx's
-ledger directly, read once from its own state file.
+You have a Terraform project. This tutorial takes everything in its state
+file into a ledger. Nothing changes in AWS, and your modules stay as they
+are.
 
-## Point at a real state file
+## Begin a stack
 
-```bash
-ubx scan --all --tfstate ./terraform.tfstate --stack legacy
-```
-
-```bash
-adopted: legacy.aws_vpc.main
-adopted: legacy.aws_subnet.public-a
-...
-12 adopted, 0 skipped, 0 attribute(s) redacted
-next: ubx accept <hash>  (record them as-is, zero blast radius)
-```
-
-Every resource's identity came from the state file. Every actual value
-came from a real, live read, never trusted from the file itself.
-
-## Accept them
+A state file has the names that Terraform's provider uses, so this stack
+uses that one:
 
 ```bash
-ubx accept <hash>
+mkdir legacy && cd legacy
+ubx init --name legacy --provider hashicorp/aws --set region=eu-west-1
 ```
+
+## Read the state file
 
 ```bash
-accepted <hash> (stack legacy)
-12 resource(s) adopted, 0 changed
+ubx scan --all --tfstate ../terraform/terraform.tfstate --out adopt.json
 ```
 
-## Confirm they're real ledger entries now
+ubx takes from the file which resources there are, and reads each of them
+in AWS. It lists them, and counts at the end. Nothing is in the ledger yet.
+
+## Approve
+
+There is one proposal for all of them. Look at it in `adopt.json`, and then:
 
 ```bash
-ubx status --stack legacy
+ubx accept adopt.json
 ```
+
+`ubx accept` doesn't ask again. It prints every resource with the values
+that are in the ledger now.
+
+## Check
 
 ```bash
-legacy.aws_vpc.main: adoption <hash> (accepted ...)
-legacy.aws_subnet.public-a: adoption <hash> (accepted ...)
-...
+ubx scan
 ```
 
-Twelve resources, previously invisible to ubx, now full, ordinary
-ledger entries, driftable and revertable like anything you'd shipped
-yourself.
+It says `no drift` if everything is as it was a moment ago. From now on, ubx
+finds it when somebody changes one of these resources.
 
-## What you just did
-
-You brought a real, years-old Terraform-managed environment under the
-ledger, using its own state file only to bootstrap identity, never as a
-source of truth for current values.
+[Bulk Onboarding](/concepts/bulk-onboarding) has the output of each step.
 
 ## Next
 
 <Card title="Cloud-side discovery" icon="magnifying-glass" href="/tutorial/aws/discovery">
-  Find resources with no state file at all.
+  Find resources without a state file.
 </Card>

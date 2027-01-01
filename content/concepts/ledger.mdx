@@ -17,12 +17,16 @@ knows. The tool only remembers what your infrastructure looks like
 
 ## How it works
 
+A stack has one ledger, and a ledger has one stack. Its first entry is the
+stack's [settings](/concepts/stack-settings).
+
 In ubx, every real change you make gets written down as a **proposal**,
-a permanent record answering three questions: what changed, why, and
-who agreed to it. "Agreed to it" means someone actually reviewed the
-change and typed `yes` to confirm it, the same way you'd approve a pull
-request before it merges. That's what "signed" means here: a real
-person's real confirmation, recorded alongside the change itself.
+a permanent record answering three questions: what changed, why, and how
+it was approved. Somebody looked at the change, and typed `yes` or pressed
+**Approve** on the [approval page](/cli-reference/mcp#approve-or-decline),
+the same way you'd approve a pull request before it merges. ubx writes
+down that it was approved, when and how. It doesn't
+[sign](/concepts/verification#what-it-cant-see) that record.
 
 Every time you make a change, a new proposal gets added. Nothing ever
 replaces an older one. If you ship five changes to the same resource
@@ -82,26 +86,101 @@ the only thing ubx actually stores.
 
 ## What this actually looks like
 
-Say two real changes were made to the same resource, a week apart.
-Here's what asking about that resource's history actually shows you:
+Say somebody made a queue longer by hand, and you kept that. Ask your
+assistant what happened to the queue, and its `why` tool lists it, newest
+first. Two of the entries:
 
-```bash
-ubx why payments.aws_sqs_queue.pipeline-events
-```
-
-```bash
-change 45f63ce1... (accepted 2026-08-04, roozbeh)
-  created: message_retention_seconds = 86400
-
-change 8224643b... (accepted 2026-08-05, roozbeh)
-  modified: message_retention_seconds 86400 -> 1209600
+```json
+"records": [
+  {
+    "proposal": "f6e2980e430cdad9daf040abcfdf7c145a977f9ae66f5e28c9f0eed7db4ba7f0",
+    "summary": "Keep the longer timeout",
+    "accepted_at": "2027-01-01T13:10:44Z",
+    "changes": [
+      {
+        "address": "shop.aws_sqs_queue.orders",
+        "op": "modify",
+        "outcome": "recorded",
+        "attributes": [
+          { "path": "visibility_timeout", "before": 30, "after": 90 }
+        ]
+      }
+    ],
+    …
+  },
+  …
+  {
+    "proposal": "c3d3f94e8e9f7a67114089b2b48019945de999bd8e6d70865afb01940a5235f2",
+    "summary": "Create the orders queue",
+    "accepted_at": "2027-01-01T13:10:24Z",
+    …
+  }
+]
 ```
 
 Both of these are real, permanent records, still sitting on disk exactly
 as they were written. The second one didn't overwrite or erase the
-first. `ubx why` isn't cleverly reconstructing this story from scattered
-logs, it's just reading the ledger back to you, in the order it
-genuinely happened.
+first. Nothing is put together from scattered logs. You can also
+[read the files yourself](/concepts/audit-surface#without-an-assistant).
+
+## Keep the whole ledger, with its pointer
+
+The ledger of a stack is two things in its directory: the entries in
+`ledger/`, and the file `.ubx/ledger.lock`. That file has one line, the ID
+of the newest entry. **Commit both to git, and always together.** The
+`.gitignore` that ubx writes leaves out only what belongs to your machine.
+
+It is good to keep a copy of the newest ID somewhere else too, for example
+in the log of a CI job:
+
+```bash
+cat .ubx/ledger.lock
+```
+
+```text
+e88135e313adb6f2928d1ffac217daaf12ef15d61c931e61faf8d66018dc9360
+```
+
+That one ID stands for the whole history before it. With it you can tell
+later whether your ledger still ends where it should.
+
+### If `.ubx/ledger.lock` is missing
+
+Then nothing says which entry is the newest. ubx doesn't guess, and doesn't
+take the stack for a new one. Every command and every tool stops:
+
+```text
+verify: the ledger has entries, and nothing says which one is the newest: there is no
+  .ubx/ledger.lock, or nothing is in it, and 2 in ledger/proposals. ubx takes this for no new
+  stack, and changes nothing. Restore what is missing from where the ledger is kept. Without a
+  copy: the entries make one chain that checks out, and its newest is
+  e88135e313adb6f2928d1ffac217daaf12ef15d61c931e61faf8d66018dc9360. If that is the newest
+  approval you know of, write this hash to .ubx/ledger.lock, and run `ubx verify`
+```
+
+Get the file back from git, if it was ever committed:
+
+```bash
+git checkout -- .ubx/ledger.lock
+ubx verify
+```
+
+If it wasn't, write the ID from the message into it:
+
+```bash
+echo e88135e313adb6f2928d1ffac217daaf12ef15d61c931e61faf8d66018dc9360 > .ubx/ledger.lock
+ubx verify
+```
+
+Before you do, compare that ID with your copy, or look whether the entry is
+the last approval you remember. If the newest entry was lost together with
+the file, the message may name the one before it.
+
+If the message names several IDs, an approval was interrupted. Only
+somebody who knows which was the last can choose.
+
+In a [remote store](/concepts/remote-stores), the pointer is the object
+`head-hint`, and the message names that.
 
 ## Why it matters
 

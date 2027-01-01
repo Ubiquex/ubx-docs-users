@@ -1,170 +1,204 @@
 ---
 title: "ubx plan"
-description: "Resolve a hand-written intent file or an SDK program into a reviewable draft, saved for ubx ship."
+description: "Work out what a program or an intent file would change, and save that for ubx ship."
 ---
 
-`ubx plan` is the fast, terraform-shaped path through this project's own
-four-verb ceremony: it fuses resolving and previewing into one command,
-rendering the full receipt right here and saving the result for `ubx
-ship` to pick up later by hash. Nothing about it touches the ledger,
-it's preview and staging, not a signed decision.
+`ubx plan` shows what would change, and saves the plan. Nothing is approved
+and nothing is changed. [`ubx ship`](/cli-reference/ship) takes the plan
+from there.
 
-It takes one file and works out what it is from the extension: a
-hand-written intent file, or a TypeScript, Go or Python SDK program.
-Run it with no argument at all and it finds the program itself,
-preferring `stack.ts` (or `stack.go`, `stack.py`) if one is there and
-otherwise the only SDK program in the directory. Several programs with
-no conventional entry among them are listed, never guessed between.
+An assistant has [a `plan` tool](/cli-reference/mcp#propose-a-change) of
+its own and doesn't need this command.
 
 ## Usage
 
 ```bash
-ubx plan [intent-file] [flags]
-ubx plan <entry>.go|.ts|.py
+ubx plan [file] [flags]
 ```
 
-## Examples
+The file is an intent file, or a [program](/concepts/sdk-depth) in Go,
+TypeScript or Python. Without a file, ubx takes `stack.ts`, `stack.go` or
+`stack.py`, or else the only program in the directory. If there are
+several, it lists them and asks you to name one.
 
-Planning from a real SDK program:
+Run it in the directory of a stack. If there is none yet,
+[begin one](/cli-reference/init).
 
-```bash
-ubx plan create_platform.go
+## Write an intent file
+
+An intent file is JSON. It names the stack, says in one sentence what the
+change is for, and lists the resources:
+
+```json
+{
+  "schema_version": 1,
+  "kind": "ubx:intent/v1",
+  "stack": "payments",
+  "intent": { "summary": "A queue for orders" },
+  "resources": [
+    {
+      "op": "create",
+      "type": "aws_sqs_queue",
+      "name": "orders",
+      "config": { "queue_name": "acme-orders", "visibility_timeout": 30 }
+    }
+  ]
+}
 ```
 
 ```bash
-Plan  payments · from create_platform.go
+ubx plan queue.json
+```
 
-  + aws_sqs_queue.pipeline-events create
+```text
+Plan  payments · from queue.json
 
-delta: +1 create(s), ~0 change(s), -0 terminate(s)
+  + aws_sqs_queue.orders create
+      queue_name: "acme-orders"
+      visibility_timeout: 30
+
+delta: +1 ~0 -0
+
 blast radius: +1 ~0 -0
 
-ubx-proposal: 45f63ce10849...
-next: ubx ship 45f63ce10849...
+ubx-proposal: 637c30b1c96a…
+next: ubx ship 637c30b1c96a
 ```
 
-Planning with no arguments, one SDK program found automatically:
+To change a resource that exists, write `"op": "modify"` and its whole
+`config`.
+
+### Use a value of another resource
+
+An intent file refers to another resource with `$ref`, and to one of
+another stack with `$cross`. They go where the value would be, and are
+written [as an assistant writes them](/cli-reference/mcp#propose-a-change).
+If the value is only a part of a text, such as an ID at the end of an ARN,
+use [`$join`](/cli-reference/mcp#put-a-reference-into-a-text).
+
+An assistant finds out what you can refer to with `stacks` and `schema`.
+No command lists it. Without an assistant, the attributes of each type are
+in the [provider reference](https://providers.ubiquex.io), and the
+addresses in your own program or in
+[the files of the ledger](/concepts/audit-surface#without-an-assistant).
+
+### Destroy a resource
+
+Name its address in `destroys`:
+
+```json
+{
+  "schema_version": 1,
+  "kind": "ubx:intent/v1",
+  "stack": "payments",
+  "intent": { "summary": "Remove the queue" },
+  "destroys": ["payments.aws_sqs_queue.orders"]
+}
+```
 
 ```bash
-ubx plan
+ubx plan remove.json
 ```
 
-```bash
-Plan  payments · from create_platform.go
-...
+```text
+Plan  payments · from remove.json
+
+  - payments.aws_sqs_queue.orders destroy
+      arn: "arn:aws:sqs:eu-central-1:481203957716:acme-orders"
+      …
+      visibility_timeout: 45
+
+delta: +0 ~0 -1
+
+blast radius: +0 ~0 -1
+warning: no dependent stacks were checked, so another stack may still reference
+  payments.aws_sqs_queue.orders -- name the stacks that depend on this one in the
+  known_dependents of its settings, or pass --known-dependent <ledger_dir>, to check before
+  destroying
+
+ubx-proposal: bec5b8c4203a…
+next: ubx ship bec5b8c4203a --confirm-destroys
 ```
+
+The file can have `resources` too, so one plan can change a resource and
+destroy another. If something still needs the resource, the plan is
+[refused](/concepts/destroys#when-ubx-refuses).
 
 ## Flags
 
-<ResponseField name="--from-code" type="string" deprecated>
-  Hidden alias for passing the program as the argument. It existed to tell an SDK program apart from the markdown, diagram and chat mediums, which no longer exist, so it now distinguishes nothing. Still accepted so existing scripts keep working; nothing needs to type it.
-</ResponseField>
-
-<ResponseField name="--ledger-dir" type="string" default=".">
-  Root directory containing `ledger/` and `.ubx/`, also where the plan is saved (default `.`).
-</ResponseField>
-
-<ResponseField name="--source / --provider-version / --provider" type="string">
-  Same provider selection as `ubx ship`.
+<ResponseField name="--ledger" type="string">
+  The stack's ledger: a directory, or the address of a remote store. Without it, what `UBX_LEDGER` says, or else the working directory.
 </ResponseField>
 
 <ResponseField name="--out" type="string">
-  Additionally write the full resolved proposal to this path.
+  Write the whole proposal to this file too. For a ledger in a remote store this is the only copy.
 </ResponseField>
 
 <ResponseField name="--known-dependent" type="list(string)">
-  A neighbor stack's ledger directory to check for cross-stack orphan references. Repeatable, and
-  **adds to** `.ubx/config`'s own `known_dependents` list rather than replacing it. See
-  [Cross-Stack Orphan Protection](/concepts/orphan-protection).
+  The ledger of another stack that may need something from this one. It is looked at before a destroy is planned, in addition to those in the settings. Repeatable. See [Cross-Stack Orphan Protection](/concepts/orphan-protection).
 </ResponseField>
 
 <ResponseField name="--full-hashes">
-  Render every hash in full.
+  Print every hash in full.
 </ResponseField>
 
 <ResponseField name="--show-defaults / --hide-defaults">
-  Force the "AI defaults" block open or collapsed, overriding config.
+  Show the block "AI defaults" in full, or as one line with a count. It is shown in full unless you say otherwise.
 </ResponseField>
 
-<ResponseField name="--timeout" type="string" default="120s">
-  One shared budget for provider acquisition and evaluation (default `120s`).
+<ResponseField name="--timeout" type="string" default="2m">
+  Time limit for everything together.
 </ResponseField>
 
 ## Notes
 
-The saved plan lives at `.ubx/plans/<hash>.json`, addressed by content
-hash, never a name you choose. `ubx ship <hash>` (or any unique prefix
-of it) looks there directly. This file is a draft, not a ledger entry,
-it carries no weight until something actually accepts or ships it.
+A password can't be typed into a plan. Use the name of a
+[secret](/concepts/secrets).
+
+The plan is in `.ubx/plans/<hash>.json`. It is a draft and not a part of
+the ledger. The approval page of [`ubx mcp`](/cli-reference/mcp) doesn't
+offer plans made here. Approve them with `ubx ship` or `ubx accept`.
+
+### A change that needs a new resource
+
+Some attributes can only be set when a resource is created. ubx asks the
+provider, and refuses a plan that would change one:
+
+```text
+plan: nothing was planned: payments.aws_sqs_queue.orders can't be changed at queue_name: the
+  provider can only set that when it creates the resource. To have it all the same, plan the
+  destroy of the resource, and after that is applied, plan the create. Those are two
+  approvals, and what is in the resource is lost
+```
 
 ### When a plan would change something that was set deliberately
 
-Most of what you declare, `ubx` moves toward. A few things move away from
-it on purpose: [`ubx restore`](/cli-reference/restore) puts a resource
-back to an earlier head, and accepting a drift revert puts one back to
-what the ledger already believed.
+Sometimes a resource is put back on purpose, with a
+[restore](/cli-reference/mcp#go-back-to-an-earlier-state) or by undoing
+drift. Your program doesn't know that. If it still says something else,
+the next plan would change the resource again. ubx points that out:
 
-Afterwards your declaration and your ledger disagree by design, and the
-next plan has no way to know that. It reads your declaration, sees live
-state differs, and proposes changing it back. So a restore you shipped on
-purpose can be undone by the next routine plan, in a diff that looks
-entirely ordinary.
-
-The plan now says so:
-
-```console
+```text
   1 resource here was last changed deliberately, away from what your declaration says:
-    payments.fake_widget.a  restore to head ce86e3e6cc53… (2026-09-16T14:45:38Z)
+    payments.aws_sqs_queue.orders  drift revert (2027-01-01T13:05:59Z)
 
   This plan changes it again. If that is what you want, nothing here is wrong.
   If it is not, the declaration it is compared against is what to change.
 ```
 
-It reports a fact and leaves the decision to you. It does not claim the
-plan would undo the restore, because that is not always true: changing one
-attribute of a restored resource is not necessarily reversing anything.
-Moving forward again after a restore is a normal thing to do.
-
-Nothing appears for an ordinary plan. A resource only counts while the
-deliberate change is still what it holds: once an ordinary change lands on
-top, the note stops, and an accepted-but-unshipped restore never triggers
-it because it has not set anything yet.
-
 ### An empty plan can still be missing something
 
-`ubx plan` compares what your stack declares against what the ledger
-holds, and proposes the changes that close the gap. It does **not**
-propose removing a resource just because nothing declares it any more.
-
-So deleting a resource's declaration leaves that resource exactly where
-it is, and the next plan reads:
-
-```console
-delta: +0 ~0 -0
-```
-
-That is correct and it is easy to misread. The plan is saying nothing
-needs changing, not that nothing is there.
-
-This is deliberate and permanent. A destroy is always explicit and named
-by address, never inferred from a declaration going missing, because
-inferring destruction from silence turns a deleted line or a bad merge
-into an outage. The same rule is why
-[`ubx resolve`](/cli-reference/resolve) refuses to guess.
+If you delete a resource from your program, nothing happens to it. The plan
+is empty, and the resource is still there. ubx destroys only what you
+[name](#destroy-a-resource), so that a lost line can't cause an outage.
 
 <Warning>
-A resource whose declaration is gone is still real, still costing money,
-and no longer managed by anything. Nothing will propose changing it and
-nothing will warn you about it, because every warning is about resources
-a plan is going to touch.
-
-To remove it, name it: [`ubx terminate`](/cli-reference/terminate) takes
-an address. To manage it again, declare it again.
+Such a resource still costs money, and ubx doesn't warn you about it.
+Destroy it by name, or put it back into the program.
 </Warning>
 
 ## See also
 
-- [The Proposal](/concepts/proposal)
 - [Authoring a Stack](/concepts/mediums)
+- [The Proposal](/concepts/proposal)
 - [`ubx ship`](/cli-reference/ship)
-- [`ubx resolve`](/cli-reference/resolve)

@@ -16,18 +16,26 @@ ledger, in order, and folding them into one result: each create adds a
 resource, each modify updates it, each destroy folds it back to absent,
 a tombstone in history, but genuinely gone from the live view.
 
-```bash
-ubx status
+An assistant gets it from its `state` tool:
+
+```json
+{
+  "resources": [
+    {
+      "address": { "stack": "shop", "type": "aws_sqs_queue", "name": "orders" },
+      "kind": "change",
+      "proposal_id": "596658a16e0bf576f8d8ff023742567f8f9690c85a47b2aedb4ff0220c1aeaa0",
+      "accepted_at": "2027-01-01T13:11:03Z"
+    },
+    …
+  ],
+  "summary": { "total": 2, "proposals_total": 7, … }
+}
 ```
 
-```bash
-payments.aws_sqs_queue.pipeline-events: change 45f63ce1... (accepted 2026-08-04T18:07:04Z)
-1 resource(s) (ledger-only, no live comparison)
-```
-
-That line comes from folding the whole chain, a destroyed resource
-simply stops appearing in it at all, its history stays in the ledger,
-but the folded, current view correctly shows nothing there.
+Seven proposals went into these two resources and the stack's settings.
+After a resource is destroyed it is not in the answer any more, and
+`proposals_total` is one higher: the history stays in the ledger.
 
 ## Why storing current state separately doesn't work
 
@@ -40,10 +48,8 @@ it can never quietly disagree with that history.
 
 ## What this actually looks like
 
-`ubx status`, `ubx scan`, and the resolver's own "does this address
-already exist" check all read this exact same folded view. None of them
-has its own separate notion of current state to maintain or keep in
-sync.
+The `state` tool, `ubx scan` and `ubx plan` all read this same folded
+view. None of them keeps a current state of its own.
 
 ## Why it matters
 

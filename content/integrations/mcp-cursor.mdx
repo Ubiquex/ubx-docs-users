@@ -1,33 +1,49 @@
 ---
 title: "Connect Cursor"
 group: "MCP"
-description: "Configure Cursor to call ubx mcp's own read-only tools."
+description: "Configure Cursor to use ubx mcp's tools."
+order: 5
 ---
 
-Cursor reads MCP servers from an `mcp.json` file, the same
-`mcpServers` shape Claude Desktop and Claude Code use.
+Cursor reads its MCP servers from an `mcp.json` file, in the same form as
+Claude Desktop.
 
 ## Configure
 
-Create `.cursor/mcp.json` in your project for this repo only, or
-`~/.cursor/mcp.json` in your home directory to make `ubx` available
-everywhere:
+Create `.cursor/mcp.json` in your project, or `~/.cursor/mcp.json` to have
+ubx in every project:
 
 ```json
 {
   "mcpServers": {
-    "ubx": { "command": "ubx", "args": ["mcp"] }
+    "ubx": { "command": "ubx", "args": ["mcp", "--serve", "/home/you/stacks/payments"] }
   }
 }
 ```
 
+Use the directory of your own stack. For a new stack, make an empty one
+first. If your project already is a stack, you can leave `--serve` and the
+path out. Without them, ubx exits if no stack is there.
+
 ## Verify
 
-Open Cursor Settings, then **MCP**. `ubx` should show as connected,
-with its three tools listed underneath.
+Open Cursor Settings, then **MCP**. `ubx` should be connected, with its
+eight tools below it.
+
+## Good to know
+
+**The approval link is in the chat.** Don't count on Cursor to open the
+page for you. ubx asks for it only if Cursor says that it can open links.
+If not, the assistant writes the link in its answer, and you open it
+yourself.
+
+**Closing Cursor stops ubx.** Plans that wait for approval are lost. Don't
+close it while a resource is being created, or
+[nobody knows how it ended](/concepts/executor#a-create-with-an-unknown-result).
 
 ## See also
 
-- [MCP Server](/concepts/mcp-server)
+- [Your first approved change](/integrations/mcp)
+- [Run ubx on a remote machine](/integrations/mcp-remote)
 - [`ubx mcp`](/cli-reference/mcp)
-- [Connect an AI assistant](/integrations/mcp)
+- [MCP Server](/concepts/mcp-server)

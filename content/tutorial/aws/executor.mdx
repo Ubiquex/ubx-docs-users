@@ -1,86 +1,111 @@
 ---
 title: "The executor and real destroys"
-description: "Watch the real state machine, then terminate something for real."
+description: "See how a change was applied, and then remove the queues."
 ---
 
-Every resource you've shipped moved through a real, recorded state
-machine. This tutorial shows it directly, then closes out by
-destroying something for real.
+This uses the two queues from [the first page](/tutorial/aws/first-resource).
 
-## Ship something and watch the transitions
+## How a change was applied
+
+ubx writes down each step before it takes it. They are in the
+[apply record](/concepts/apply-records):
 
 ```bash
-ubx why payments.aws_sqs_queue.pipeline-events
+jq '.resources[].transitions' ledger/applies/*.attempt-1.apply.json
+```
+
+One resource looks like this:
+
+```json
+[
+  { "state": "pending", "at": "2027-01-01T13:26:27Z" },
+  { "state": "in_flight", "at": "2027-01-01T13:26:27Z" },
+  { "state": "applied", "at": "2027-01-01T13:26:32Z" }
+]
+```
+
+If something went wrong, you see here how far it got. An assistant reads
+the same with its `why` tool.
+
+## Try to remove one queue
+
+Save this as `remove.json`:
+
+```json
+{
+  "schema_version": 1,
+  "kind": "ubx:intent/v1",
+  "stack": "payments",
+  "intent": { "summary": "Remove the dead-letter queue" },
+  "destroys": ["payments.aws_sqs_queue.dead-letters"]
+}
 ```
 
 ```bash
-ship history:
-  attempt 1: outcome=applied
-    pending at ...
-    in_flight at ...
-    applied at ... (confirmed by reconciliation)
+ubx plan remove.json
 ```
 
-Every state, recorded before the risky provider call it precedes, not
-after.
-
-## Terminate a real resource
-
-```bash
-ubx terminate payments.aws_sqs_queue.pipeline-events
+```text
+plan: resolve: destroy target is still referenced by a resource this proposal does not also
+  destroy or update: payments.aws_sqs_queue.dead-letters is still referenced by
+  payments.aws_sqs_queue.orders (redrive_policy.deadLetterTargetArn), which this proposal does
+  not also destroy or update
 ```
 
-```bash
-Plan  payments
+ubx refuses, because the other queue still needs it.
 
-  - payments.aws_sqs_queue.pipeline-events destroy
-      message_retention_seconds: 345600
+## Remove both
 
-blast radius: +0 ~0 -1
+Put both into `destroys`:
 
-ubx-proposal: 37b097a1d5e0...
-next: ubx ship 37b097a1d5e0 --confirm-destroys
-```
-
-## Ship it, with the required confirmation
-
-```bash
-ubx ship 37b097a1d5e0 --confirm-destroys
+```json
+"destroys": ["payments.aws_sqs_queue.dead-letters", "payments.aws_sqs_queue.orders"]
 ```
 
 ```bash
-  ✓ aws_sqs_queue.pipeline-events : shipped · confirmed by reconciliation
-1 resource(s), 1 shipped, 0 failed
+ubx plan remove.json
 ```
 
-Real reconciliation, ubx read back and confirmed the queue is genuinely
-gone, not just that AWS returned a response.
+The plan lists every value of both queues, and ends like this:
 
-## Confirm the tombstone
+```text
+delta: +0 ~0 -2
+
+blast radius: +0 ~0 -2
+warning: no dependent stacks were checked, so another stack may still reference
+  payments.aws_sqs_queue.orders, payments.aws_sqs_queue.dead-letters -- name the stacks that
+  depend on this one in the known_dependents of its settings, or pass --known-dependent
+  <ledger_dir>, to check before destroying
+
+ubx-proposal: bec5b8c4203a…
+next: ubx ship bec5b8c4203a --confirm-destroys
+```
+
+Ship it with the flag that it asks for:
 
 ```bash
-ubx why payments.aws_sqs_queue.pipeline-events
+ubx ship bec5b8c4203a --confirm-destroys
 ```
 
-```bash
-change 45f63ce1... created
-change 8224643b... modified
-change 37b097a1... destroyed
+```text
+  ✓ payments.aws_sqs_queue.orders      : shipped · confirmed by reconciliation              0:05
+
+  ✓ payments.aws_sqs_queue.dead-letters: shipped · confirmed by reconciliation              0:05
+
+2 resource(s), 2 shipped, 0 failed, 0 still unknown -- outcome: shipped · total 0:10
 ```
 
-The full history is still there, permanently. `ubx status` correctly
-shows the resource as gone.
+`confirmed by reconciliation` means that ubx looked, and the queues are
+gone. The queue that needed the other one went first.
 
-## What you just did
+## The history stays
 
-You watched the real executor state machine directly, and terminated a
-real resource with real, required friction, confirmed by an honest
-read-back, not a trusted claim.
+The destroy is one more file in `ledger/proposals`. The ones that made the
+queues are still there, and an assistant can still tell you who approved
+them.
 
 ## Next
 
-You've completed the AWS track.
-
-<Card title="GCP" icon="google" href="/tutorial/gcp">
-  The same patterns against real Google Cloud infrastructure.
+<Card title="Google Cloud" icon="google" href="/tutorial/gcp">
+  The same on Google Cloud.
 </Card>

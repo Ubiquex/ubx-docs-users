@@ -1,0 +1,105 @@
+---
+title: "ubx's own providers"
+description: "The eight providers that ubx brings, what they need from you, and what they have in common."
+order: 1
+---
+
+A provider is the program that talks to a cloud. ubx has eight of its own:
+
+| Provider | Name in ubx | What a stack has to say |
+|---|---|---|
+| [AWS](/providers/aws) | `ubiquex/aws` | `region` |
+| [Azure](/providers/azure) | `ubiquex/azure` | `subscription_id` |
+| [Cloudflare](/providers/cloudflare) | `ubiquex/cloudflare` | `account_id` |
+| [Datadog](/providers/datadog) | `ubiquex/datadog` | nothing |
+| [DigitalOcean](/providers/digitalocean) | `ubiquex/digitalocean` | nothing |
+| [GitHub](/providers/github) | `ubiquex/github` | `owner` |
+| [Google Cloud](/providers/google) | `ubiquex/google` | `project` |
+| [Kubernetes](/providers/kubernetes) | `ubiquex/kubernetes` | `server` |
+
+An assistant calls them by the short name, such as `aws`. For anything
+else, see [Use one of Terraform's providers](/providers/terraform).
+
+## Settings say where
+
+A setting says where a provider works: the region, the account, the
+cluster. Settings are part of the stack. They are in its ledger, and a
+person approves them. [Settings of a stack](/concepts/stack-settings) has
+the details.
+
+You give them when a stack begins. An assistant asks you for them. On the
+command line, `--set` does it:
+
+```bash
+ubx init --name payments --provider ubiquex/aws --set region=eu-central-1
+```
+
+If two providers of a stack have a setting with the same name, put the
+provider in front. Here only AWS has a `region`, and both forms work:
+
+```bash
+ubx init --name payments \
+  --provider ubiquex/aws --provider ubiquex/github \
+  --set aws.region=eu-central-1 --set owner=acme
+```
+
+A setting is where new things go if a resource says nothing else. One
+resource can name another region, project, subscription, account, owner or
+namespace. Each provider's page says how.
+
+## The login says who
+
+A login is never a setting, and it is never in the ledger. A provider looks
+for it on the machine where ubx runs, in the places where the tools of that
+cloud keep it. If `aws`, `az`, `gcloud`, `gh` or `kubectl` works there for
+you, ubx usually does too. With an assistant, that is the environment that
+`ubx mcp` was started in.
+
+- **It is looked for when it is needed**, and not before. You can begin a
+  stack and plan a first change without one.
+- **It is renewed by itself** while ubx waits for something that takes long.
+- **It is compared with the settings.** If a setting names an account and
+  the login is for another one, ubx sends no change and names both.
+- **It goes only to its own cloud.** The page on which you approve the
+  settings lists every host that a provider sends to.
+
+A provider gets only the variables that it declares, and those that every
+program needs, such as `PATH` and `HOME`. The page on which you approve the
+settings lists them too. No provider sees the variables of your
+[secrets](/concepts/secrets), which begin with `UBX_SECRET_`.
+
+## Find a type
+
+The eight have more than 6,000 types of resources together. You don't have
+to know their names. Ask your assistant in your own words: "we need a
+Postgres database", "open port 443", "run this every night". It searches
+with its `schema` tool, which knows what people call things.
+
+The page of each provider lists the types that people use most. If a stack
+has several providers, say which cloud you mean.
+
+## No data sources
+
+In v0.1.0, ubx's own providers can't look something up that the stack
+doesn't manage. Terraform calls that a data source. There are two other
+ways:
+
+- **Write the ID.** If you need the subnet `subnet-0a1b2c3d`, write that
+  into the change, or tell it to your assistant.
+- **Take the thing into the stack.** Then other resources can refer to it.
+  [`ubx scan`](/cli-reference/scan#take-over-a-resource) does that, and
+  changes nothing in the cloud.
+
+[Known limits](/concepts/known-limits) has what else ubx can't do yet.
+
+## Which version
+
+Without a version, ubx takes the newest one and writes that exact version
+into the settings. It never moves by itself. Say one with `@`:
+
+```bash
+ubx init --name payments --provider ubiquex/aws@5.0.0 --set region=eu-central-1
+```
+
+[Where providers come from](/concepts/provider-acquisition) says what is
+checked.

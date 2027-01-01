@@ -1,92 +1,89 @@
 ---
 title: "ubx accept"
-description: "Accept a proposal from a file at the local tier, and append it to the ledger."
+description: "Approve a plan or a proposal file at your terminal, and write it to the ledger."
 ---
 
-Accepting is the signing moment, the point where a proposal stops being
-a draft and becomes a permanent, binding decision in the ledger.
-`ubx accept` does that at the local tier: you accept a proposal file
-yourself, at your own terminal, and the ledger records method `local`
-with your operating-system username as the approver.
+`ubx accept` approves a proposal. It writes it to the ledger, with the time
+and the name of your user on this machine. It applies nothing.
+[`ubx ship`](/cli-reference/ship) does that, and it can also approve and
+apply in one step.
 
-Before anything else, accept checks whether the proposal is fresh (has
-the live resource moved since this was resolved?) and, if it destroys
-anything, requires an explicit flag acknowledging that. Neither check
-can be skipped by accident.
+There is no question before it. Running the command is the approval.
 
 ## Usage
 
 ```bash
-ubx accept [proposal.json] [flags]
+ubx accept [proposal.json | hash] [flags]
 ```
 
-## Examples
+Give it a file, or the hash of a plan that `ubx plan` or
+`ubx scan --propose` saved.
 
-Accepting a hand-written or resolved proposal directly:
+## Example
 
 ```bash
-ubx accept proposal.json --ledger-dir .
+ubx accept c6200709c578
 ```
 
-```bash
-accepted 45f63ce10849... (stack payments)
+```text
+Accept  payments · change
+
+  + aws_sqs_queue.dead-letters create
+      queue_name: "acme-orders-dead"
+
+  + aws_sqs_queue.orders create
+      queue_name: "acme-orders"
+      redrive_policy.deadLetterTargetArn.$computed.from: "payments.aws_sqs_queue.dead-letters.arn"
+      redrive_policy.maxReceiveCount: 5
+
+delta: +2 ~0 -0
+
+blast radius: +2 ~0 -0
+
+accepted c6200709c5787a4e926b302c9ab7f24c292966254a09db3bbdbfd929f2701819 (stack payments)
 ```
 
 ## Flags
 
-<ResponseField name="--ledger-dir" type="string" default=".">
-  Root directory containing `ledger/` and `.ubx/` (default `.`).
+<ResponseField name="--ledger" type="string">
+  The stack's ledger: a directory, or the address of a remote store. Without it, what `UBX_LEDGER` says, or else the working directory.
 </ResponseField>
 
 <ResponseField name="--confirm-destroys">
-  Required to accept any proposal with `blast_radius.destroys > 0`.
+  Required to accept anything that destroys a resource.
 </ResponseField>
 
-<ResponseField name="--reverify-with" type="string">
-  Path to a provider binary: re-read the resource live and refuse if it no longer matches. Mutually exclusive with `--reverify-source`.
+<ResponseField name="--reverify">
+  Read each resource that the proposal was made from once more, and refuse if one is not as it was.
 </ResponseField>
 
-<ResponseField name="--reverify-source" type="string">
-  Provider source to acquire for reverification (e.g. `hashicorp/aws`). Requires `--reverify-provider-version`.
-</ResponseField>
-
-<ResponseField name="--reverify-provider-version" type="string">
-  Explicit provider version for reverification. Required with `--reverify-source`.
-</ResponseField>
-
-<ResponseField name="--resource-type / --resource-name" type="string">
-  The resource to re-read. Required with either reverify flag.
-</ResponseField>
-
-<ResponseField name="--provider-config" type="string" default="{}">
-  JSON object configuring the provider used for reverification (default `{}`).
-</ResponseField>
-
-<ResponseField name="--timeout" type="string" default="60s">
-  Timeout for the reverify round trip (default `60s`).
+<ResponseField name="--timeout" type="string" default="1m">
+  Time limit for `--reverify`.
 </ResponseField>
 
 ## Notes
 
-Cross-stack pins are always re-verified, whether or not you asked for
-reverification, since checking a neighbor ledger's own head is a free,
-local read, not a real provider round trip. Reverifying live state
-against the provider, by contrast, stays opt-in, since it costs a real
-network call.
+ubx refuses a proposal if the ledger has a newer entry than when it was
+made, or if another stack that it refers to has moved on. It also refuses
+if the stack's settings name another version of a provider now. Plan again,
+or [go back to the old version](/concepts/provider-acquisition#a-plan-is-held-to-its-version).
 
-A local acceptance attests only that someone with this machine's
-login ran the command. To have a human approve a change an AI agent
-proposed, use [`ubx mcp`](/cli-reference/mcp)'s approval page instead,
-which also records exactly what the approver was shown.
+A proposal file from a newer ubx can have a field that yours doesn't know.
+It is refused, because ubx would record something else than what the file
+says. Upgrade ubx, and accept it then.
 
-Acceptances made earlier by merging or approving a pull request
-(`pr_merge`, `pr_review`) are still in the ledger and still read. Those
-methods no longer exist, and `ubx verify` reports such records as from
-a removed method rather than re-checking them.
+An approval here says only that someone with this login ran the command.
+The [approval page](/cli-reference/mcp#approve-or-decline) of `ubx mcp`
+also records what the person was shown. That page offers only the plans
+that its own server made, so a plan from the command line is approved here
+or with `ubx ship`.
+
+An adoption, a `drift_adopt` or a `drift_revert` can't be accepted while an
+apply of the same stack is running. Accept it when that is done. With a
+[remote store](/concepts/remote-stores) ubx can't check this.
 
 ## See also
 
 - [The Proposal](/concepts/proposal)
 - [`ubx ship`](/cli-reference/ship)
 - [`ubx plan`](/cli-reference/plan)
-- [`ubx verify`](/cli-reference/verify)
