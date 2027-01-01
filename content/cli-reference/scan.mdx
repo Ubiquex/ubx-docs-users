@@ -33,7 +33,9 @@ drifted: payments.aws_sqs_queue.orders
 ```
 
 The left value is the ledger's, and the right one is live. A sensitive
-value is shown as `(redacted)`. If ubx can read an audit log, there is also
+value is shown as `(redacted)`. What
+[only the cloud sets](/concepts/drift#what-is-no-drift) is named on a line
+of its own and doesn't count. If ubx can read an audit log, there is also
 a line that says [who did it](/concepts/attribution).
 
 ## Settle it
@@ -84,17 +86,30 @@ Ship that, and the stack has the resource. Nothing changes in the cloud.
 
 What identifies a resource depends on its type. A queue has its
 `queue_url`, and something in Kubernetes has its name and its namespace,
-both in `metadata`. If nothing is found with one of ubx's own providers,
-the error names what it looks for:
+both in `metadata`.
+
+You don't have to know it. If a key is wrong or missing, one of ubx's own
+providers answers with the right ones. Here somebody wrote `url`:
 
 ```text
-scan payments.aws_sqs_queue.refunds: resource unreadable: provider returned no state:
-  aws_sqs_queue is identified by "queue_url" and "aws_region" -- pass --lookup
+scan payments.aws_sqs_queue.refunds: read resource: the lookup has a key that the type does not
+  have: … url. aws_sqs_queue is identified by "queue_url" and "aws_region" -- pass --lookup
   '{"queue_url":"<queue_url>","aws_region":"<aws_region>"}' …
 ```
 
-You can leave out `aws_region` if it is the region of the stack. An
-assistant finds all this with the `schema` tool.
+Copy what stands behind `--lookup`, and fill it in. You can leave out what
+the settings of the stack say already, here `aws_region`.
+
+If the lookup has everything and nothing is there, ubx says that too:
+
+```text
+scan payments.google_run_service_iam_member.old: not found: the provider finds nothing there,
+  and the lookup has everything that identifies a google_run_service_iam_member. It looked only
+  where the settings of the provider, or the lookup, say, such as in one region or account. …
+```
+
+If you left something out, you get the list of the keys once more instead.
+Then nothing was found with what you wrote.
 
 ## Take over many
 
@@ -178,6 +193,11 @@ ubx scan --json --no-attribution
 | `not_found` | Nothing is there. |
 | `unmanaged` | Something is there where a destroyed resource was. |
 | `unreadable` | It couldn't be read, so nothing is known about it. |
+
+A resource can also have `server_set`, with attributes that
+[only the cloud sets](/concepts/drift#what-is-no-drift), and `made_anew`, if
+it is [another one under the same name](/concepts/drift#made-again-under-the-same-name).
+With `server_set` alone, the status is `clean` and the exit code `0`.
 
 For ubx's own providers, `not_found` can be relied on. One of Terraform's
 can answer in a way that leaves it open whether something is there. Then
@@ -313,4 +333,5 @@ finds drift too, and `plan` with `reconcile` settles it.
 
 - [Drift, Adoption & Revert](/concepts/drift)
 - [Bulk Onboarding from Terraform State](/concepts/bulk-onboarding)
+- [Known limits](/concepts/known-limits)
 - [Reading the Ledger](/concepts/audit-surface)

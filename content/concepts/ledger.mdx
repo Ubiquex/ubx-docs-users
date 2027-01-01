@@ -123,6 +123,65 @@ as they were written. The second one didn't overwrite or erase the
 first. Nothing is put together from scattered logs. You can also
 [read the files yourself](/concepts/audit-surface#without-an-assistant).
 
+## Keep the whole ledger, with its pointer
+
+The ledger of a stack is two things in its directory: the entries in
+`ledger/`, and the file `.ubx/ledger.lock`. That file has one line, the ID
+of the newest entry. **Commit both to git, and always together.** The
+`.gitignore` that ubx writes leaves out only what belongs to your machine.
+
+It is good to keep a copy of the newest ID somewhere else too, for example
+in the log of a CI job:
+
+```bash
+cat .ubx/ledger.lock
+```
+
+```text
+e88135e313adb6f2928d1ffac217daaf12ef15d61c931e61faf8d66018dc9360
+```
+
+That one ID stands for the whole history before it. With it you can tell
+later whether your ledger still ends where it should.
+
+### If `.ubx/ledger.lock` is missing
+
+Then nothing says which entry is the newest. ubx doesn't guess, and doesn't
+take the stack for a new one. Every command and every tool stops:
+
+```text
+verify: the ledger has entries, and nothing says which one is the newest: there is no
+  .ubx/ledger.lock, or nothing is in it, and 2 in ledger/proposals. ubx takes this for no new
+  stack, and changes nothing. Restore what is missing from where the ledger is kept. Without a
+  copy: the entries make one chain that checks out, and its newest is
+  e88135e313adb6f2928d1ffac217daaf12ef15d61c931e61faf8d66018dc9360. If that is the newest
+  approval you know of, write this hash to .ubx/ledger.lock, and run `ubx verify`
+```
+
+Get the file back from git, if it was ever committed:
+
+```bash
+git checkout -- .ubx/ledger.lock
+ubx verify
+```
+
+If it wasn't, write the ID from the message into it:
+
+```bash
+echo e88135e313adb6f2928d1ffac217daaf12ef15d61c931e61faf8d66018dc9360 > .ubx/ledger.lock
+ubx verify
+```
+
+Before you do, compare that ID with your copy, or look whether the entry is
+the last approval you remember. If the newest entry was lost together with
+the file, the message may name the one before it.
+
+If the message names several IDs, an approval was interrupted. Only
+somebody who knows which was the last can choose.
+
+In a [remote store](/concepts/remote-stores), the pointer is the object
+`head-hint`, and the message names that.
+
 ## Why it matters
 
 You never have to trust a snapshot, or dig through Slack messages and

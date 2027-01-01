@@ -30,6 +30,20 @@ Neither of them changes a resource or saves a plan.
 
 A script can use the [exit code, or `--json`](/cli-reference/scan#in-a-script).
 
+## What is no drift
+
+Some values only the cloud sets: an `etag`, a status, the time of the last
+update. They change by themselves, and nobody has to have done anything. So
+ubx calls the resource unchanged, and names them on a line of their own:
+
+```text
+set by the provider: payments.aws_iam_managed_policy.read: attachment_count, update_date -- no
+  drift, because nobody else can set these
+```
+
+An assistant gets the same list as `server_set`. There is nothing to
+settle. A change or a destroy that you approved before goes through.
+
 ## Two answers
 
 - **Keep it.** The ledger records what is there now. The resource is not
@@ -106,6 +120,32 @@ checks that for you.
 answer in a way that leaves it open. The scan then says `unreadable`, and
 nothing is recorded as gone.
 
+## Made again under the same name
+
+Somebody deletes a resource, and makes a new one with the same name. At
+first sight that looks like the old one with a few changes. ubx tells them
+apart by what a cloud gives a thing only once, such as its ID or the time
+it was made:
+
+```text
+drifted: payments.kubernetes_core_config_map.settings
+    payments.kubernetes_core_config_map.settings is not the one that the ledger has any more:
+      it has another value for metadata.creation_timestamp and metadata.uid, which is given to
+      a thing once. So that one is gone, and another was made under the same name
+    ~ data.LOG_LEVEL: "info" -> "debug"
+    …
+```
+
+An assistant gets these attributes as `made_anew`, and should tell you. ubx
+doesn't change or destroy the new one until you have approved to keep it.
+After that the ledger has the new one, and you can go on as usual.
+
+**ubx can't always tell.** An S3 bucket has no ID besides its name, and
+neither have many resources of Azure. If somebody deletes such a bucket and
+makes it again with the same settings, a scan says `clean`, and a destroy
+would hit the new one. So say in your team when you replace something by
+hand.
+
 ## What a scan can't see
 
 `clean` covers what the provider returned. Some values it never returns,
@@ -122,4 +162,5 @@ scan names who made the change. The ledger keeps that. See
 ## See also
 
 - [`ubx scan`](/cli-reference/scan)
+- [Known limits](/concepts/known-limits)
 - [`ubx mcp`](/cli-reference/mcp#find-and-settle-drift)

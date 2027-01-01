@@ -1,6 +1,6 @@
 ---
 title: "Kubernetes"
-description: "Settings and login of ubiquex/kubernetes."
+description: "Settings, login and the most used types of ubiquex/kubernetes."
 order: 5
 ---
 
@@ -79,14 +79,31 @@ to whoever answers. If only the name is wrong, because you reach the
 cluster by another name than the one in its certificate, write the right
 one into the kubeconfig as `tls-server-name`.
 
-## Names of types
+## Find a type
 
-A type is named after the API group and the kind:
-`kubernetes_apps_deployment`, `kubernetes_core_service`,
-`kubernetes_core_config_map`, `kubernetes_core_namespace`. The attributes
-are those of a manifest in small letters with underscores, so
-`containerPort` is `container_port`. An assistant finds them with the
-`schema` tool.
+Ask your assistant in your own words, such as "run this every night". It looks that up with
+its `schema` tool. These are the types that people use most:
+
+| You want | Type |
+|---|---|
+| An app that runs in containers | `kubernetes_apps_deployment` |
+| An address for an app | `kubernetes_core_service` |
+| A hostname that leads to an app | `kubernetes_networking_ingress` |
+| Configuration values | `kubernetes_core_config_map` |
+| A password or a key | `kubernetes_core_secret` |
+| A namespace | `kubernetes_core_namespace` |
+| Something that runs on a schedule | `kubernetes_batch_cron_job` |
+| A database or another app with its own disk | `kubernetes_apps_stateful_set` |
+| A disk | `kubernetes_core_persistent_volume_claim` |
+| More pods under load | `kubernetes_autoscaling_horizontal_pod_autoscaler` |
+
+### Names of types
+
+A type is named after the API group and the kind. The attributes are those
+of a manifest in small letters with underscores, so `containerPort` is
+`container_port`. An assistant finds them.
+
+[Known limits](/concepts/known-limits) says what ubx can't do yet.
 
 ## Next
 

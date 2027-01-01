@@ -68,6 +68,16 @@ program needs, such as `PATH` and `HOME`. The page on which you approve the
 settings lists them too. No provider sees the variables of your
 [secrets](/concepts/secrets), which begin with `UBX_SECRET_`.
 
+## Find a type
+
+The eight have more than 6,000 types of resources together. You don't have
+to know their names. Ask your assistant in your own words: "we need a
+Postgres database", "open port 443", "run this every night". It searches
+with its `schema` tool, which knows what people call things.
+
+The page of each provider lists the types that people use most. If a stack
+has several providers, say which cloud you mean.
+
 ## No data sources
 
 In v0.1.0, ubx's own providers can't look something up that the stack
@@ -79,6 +89,8 @@ ways:
 - **Take the thing into the stack.** Then other resources can refer to it.
   [`ubx scan`](/cli-reference/scan#take-over-a-resource) does that, and
   changes nothing in the cloud.
+
+[Known limits](/concepts/known-limits) has what else ubx can't do yet.
 
 ## Which version
 

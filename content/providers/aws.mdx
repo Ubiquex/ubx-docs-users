@@ -1,6 +1,6 @@
 ---
 title: "AWS"
-description: "Settings and login of ubiquex/aws."
+description: "Settings, login and the most used types of ubiquex/aws."
 order: 2
 ---
 
@@ -70,13 +70,36 @@ no login for AWS: there is none in the variables, in a profile or in this machin
 If your cluster is on EKS, see also
 [the Kubernetes page](/providers/kubernetes#a-cluster-on-eks).
 
-## Names of types
+## Find a type
 
-A type is named after the service and the thing: `aws_sqs_queue`,
-`aws_s3_bucket`, `aws_iam_role`. Many are called as in Terraform's
-provider, and some are not. A database is `aws_rds_dbinstance`. The
-attributes have the names that AWS gives them, so a queue has `queue_name`
-and not `name`. An assistant finds both with the `schema` tool.
+Ask your assistant in your own words, such as "we need a Postgres database". It looks that up with
+its `schema` tool. These are the types that people use most:
+
+| You want | Type |
+|---|---|
+| Object storage | `aws_s3_bucket` |
+| A virtual machine in EC2 | `aws_instance` |
+| A Postgres or MySQL database | `aws_rds_dbinstance` |
+| A serverless function | `aws_lambda_function` |
+| A message queue | `aws_sqs_queue` |
+| A network | `aws_vpc` |
+| Firewall rules for a machine or a service | `aws_security_group` |
+| A role with permissions | `aws_iam_role` |
+| A Kubernetes cluster | `aws_eks_cluster` |
+| A DNS record | `aws_route53_record_set` |
+
+### Names of types
+
+A type is named after the service and the thing. Many are called as in
+Terraform's provider, and some are not: a database is `aws_rds_dbinstance`.
+The attributes have the names that AWS gives them, so a queue has
+`queue_name` and not `name`. An assistant finds both.
+
+### What isn't there
+
+ubx works through an API of AWS called Cloud Control, and what that can't
+manage has no type. People ask most for FSx file systems, access keys of
+IAM users, and App Mesh. [Known limits](/concepts/known-limits) has more.
 
 ## Next
 

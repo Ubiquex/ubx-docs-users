@@ -184,6 +184,65 @@ plan: resolve: malformed reference: shop.aws_sqs_queue.orders:
 The `$ref` of an OpenAPI or JSON Schema document, such as
 `"#/components/schemas/Pet"`, isn't touched.
 
+### Put a reference into a text
+
+Sometimes the value of another resource is only a part of a text. `$join`
+takes a list of texts and references, and puts them together. Here a
+private bucket lets one CloudFront distribution read it. The policy needs
+the ARN of the distribution, and the ID at its end isn't known before the
+distribution is there:
+
+```json
+{
+  "type": "aws_s3_bucket_policy",
+  "name": "website",
+  "op": "create",
+  "config": {
+    "bucket": "acme-website",
+    "policy_document": {
+      "Version": "2012-10-17",
+      "Statement": [{
+        "Effect": "Allow",
+        "Principal": { "Service": "cloudfront.amazonaws.com" },
+        "Action": "s3:GetObject",
+        "Resource": "arn:aws:s3:::acme-website/*",
+        "Condition": {
+          "StringEquals": {
+            "AWS:SourceArn": {
+              "$join": [
+                "arn:aws:cloudfront::481203957716:distribution/",
+                { "$ref": { "to": "shop.aws_cloud_front_distribution.website.id" } }
+              ]
+            }
+          }
+        }
+      }]
+    }
+  }
+}
+```
+
+The bucket, the distribution and the policy can all be in one plan, with
+one approval. ubx makes the distribution first, and then fills in the text.
+If the value is known already, the page shows the finished text.
+
+`$join` takes texts, `$ref` and `$cross`. It doesn't take a secret, because
+the secret could then be read in the text.
+
+ubx has no templates. A reference in the middle of a text, such as
+`${...}`, is refused if it names a resource of the stack, and the answer
+has the right form:
+
+```text
+plan: resolve: malformed reference: shop.aws_s3_bucket_policy.website:
+  policy_document.Statement.0.Condition.StringEquals.AWS:SourceArn: a reference in the middle of
+  a text stays as it is, because ubx has no templates. Write {"$join": ["<text>", {"$ref":
+  {"to": "shop.aws_cloud_front_distribution.website.id"}}, "<text>"]}. …
+```
+
+A [program](/concepts/sdk-depth) in Go, TypeScript or Python can't do this
+yet.
+
 The answer to a plan:
 
 ```json
@@ -553,6 +612,14 @@ them with the ledger:
 | `unmanaged` | It is there, and the ledger doesn't hold it. |
 | `unreadable` | It could not be read, and why. |
 
+A resource can also have these:
+
+- `server_set` names attributes that have another value now and that only
+  the cloud can set, such as an `etag` or a count. That is no drift. Nobody
+  has to have done anything, and there is nothing to settle.
+- `made_anew` says that this is another thing under the same name. See
+  [Made again under the same name](/concepts/drift#made-again-under-the-same-name).
+
 `not_found` is certain for ubx's own providers. For
 [one of Terraform's](/providers/terraform#what-is-different) that is gone,
 the answer can be `unreadable` too.
@@ -569,6 +636,9 @@ differs from type to type:
   "lookup": "{\"queue_url\": \"https://sqs.eu-central-1.amazonaws.com/481203957716/acme-refunds\"}"
 }
 ```
+
+If a key in the `lookup` is wrong or missing, the answer names
+[the right ones](/cli-reference/scan#take-over-a-resource).
 
 A provider doesn't return everything. `not_known` lists sensitive
 attributes that it returned no value for. They may have changed, and
@@ -626,17 +696,18 @@ the names of its secrets, and a change uses a name:
 
 `schema` lists the names, and the assistant can propose a new one in the
 settings. A value typed into a sensitive attribute is refused, and not
-repeated. This answer comes from a provider of our own for tests:
+repeated:
 
 ```text
-plan: resolve: a value is written into a sensitive attribute: payments.fake_widget.db:
-  password: the value is not repeated here, and it must not be sent again. Refer to a secret
-  by the name that the stack's settings name: {"$secret": {"name": "db_password"}}. The
-  stack's settings name: db_password
+plan: resolve: a value is written into a sensitive attribute: shop.aws_rds_dbinstance.main:
+  master_user_password: the value is not repeated here, and it must not be sent again. Refer
+  to a secret by the name that the stack's settings name: {"$secret": {"name":
+  "db_password"}}. The stack's settings name: db_password
 ```
 
-ubx knows that an attribute is sensitive only if the provider says so.
-[What that means](/concepts/secrets#typed-passwords-are-refused).
+A secret can't go into an environment variable, and a password that the
+cloud has made can't go to another resource.
+[What to do instead](/concepts/secrets#an-environment-variable-is-an-ordinary-value).
 
 ubx reads the value from its own environment when it applies the change,
 here from `UBX_SECRET_DB_PASSWORD`. If it has none, `plan` already says so in `secrets_not_set`. Set the
@@ -692,13 +763,18 @@ An entry is something that was approved. Whether it happened is in
 
 ### Which resource types there are
 
-`schema` takes a `search`, such as `queue`, and answers with the types that
-fit best. With a `type`, it lists the attributes: which are required, which
+`schema` takes a `search`, and answers with the types that fit best. It
+knows what people call things, so `message queue`, `open a port` and
+`postgres database` all find something. With a `type`, it lists the attributes: which are required, which
 can change, and what the provider says about them. A large provider has too
 many types for one answer. AWS has 1855.
 
 ubx's own providers have
 [no data sources](/providers/index#no-data-sources).
+
+If a provider of the stack can't be loaded, `schema` names it in
+`not_loaded`, with the reason. [The others go on
+working](/concepts/multi-provider#if-one-cant-be-loaded).
 
 ### Who approved it
 
@@ -786,4 +862,5 @@ shell on the machine where ubx runs.
 - [Settings of a stack](/concepts/stack-settings)
 - [Secrets](/concepts/secrets)
 - [Drift](/concepts/drift)
+- [Known limits](/concepts/known-limits)
 - [`ubx verify`](/cli-reference/verify)

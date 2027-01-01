@@ -116,16 +116,19 @@ init: nothing was planned: --set regoin: none of the providers has a setting reg
   provider aws 5.0.0 does not take these settings: region has to be said, and is not there …
 ```
 
-**At the first plan or scan that starts the provider**: whether the value
-can be right.
+**At the first scan or apply**: whether the value can be right. A plan of a
+new resource doesn't notice it yet.
 
 ```text
 the setting region can't be "frankfurt": it has to be a region of AWS, such as eu-central-1,
   us-gov-west-1 or cn-north-1. …
 ```
 
-**At the first request to the cloud**: whether your login is for the
-account that the settings name.
+A region that looks right and doesn't exist, such as `eu-nowhere-9`, gets
+further. Then the apply fails, because nobody answers at that address.
+
+**At the first request to the cloud**: whether there is a login, and
+whether it is for the account that the settings name.
 
 [One of Terraform's providers](/providers/terraform) isn't started before
 you approve, so ubx can't check its settings before that.

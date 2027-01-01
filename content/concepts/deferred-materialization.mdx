@@ -1,53 +1,42 @@
 ---
 title: "Deferred Materialization"
-description: "A real value that doesn't exist yet, safely written into a proposal as a template."
+description: "How a change can use a value that doesn't exist yet."
 ---
 
-An IAM role's own inline policy often needs to name a sibling
-resource's real ARN, a queue, a bucket, created in the very same batch.
-But that sibling hasn't shipped yet when the proposal is being
-resolved, its real ARN genuinely doesn't exist. Refusing to let the
-policy reference it at all would force splitting one connected change
-into two separate proposals for no real reason.
+A policy often has to name a queue, by an ARN that AWS gives the queue when
+it is made. If both are in one change, nobody knows that ARN yet while you
+read the plan. You don't have to split the change in two for that.
 
 ## How it works
 
-A `$computed` marker can sit inside a resolved proposal as a template. It
-doesn't keep you from approving the proposal. It says that this exact value
-will be known once its own resource ships:
+The change refers to the value instead of containing it:
 
 ```json
-{ "policy": "{\"Resource\":{\"$computed\":{\"from\":\"payments.aws_sqs_queue.orders.arn\"}}}" }
+{ "deadLetterTargetArn": { "$ref": { "to": "payments.aws_sqs_queue.dead-letters.arn" } } }
 ```
 
-At ship time, once the queue has actually shipped and its real ARN is
-known, the executor substitutes it directly into the string, in place,
-producing the concrete policy document the provider actually receives.
+The approval page shows which value of which resource that is, and that it
+comes later. You approve the reference. When the change is applied, ubx
+makes the queue first, reads its ARN, and puts it where the reference was.
+The provider gets the finished value, and the ledger records it.
 
-## Why refusing to approve an unresolved value doesn't work
+If the other resource exists already, there is nothing to wait for. Then the
+page shows the value itself.
 
-The alternative, splitting every same-batch dependency into two
-separate proposals, ship the queue, then author the policy against its
-now-real ARN, adds real, avoidable ceremony to an extremely common
-pattern. The dependency is already correctly computed and ordered, the
-only thing genuinely missing is one literal value that won't exist
-until a few seconds later in the same ship run.
+## As a part of a text
 
-## What this actually looks like
+If the value is only a piece of a text, such as the ID at the end of an ARN,
+use [`$join`](/cli-reference/mcp#put-a-reference-into-a-text). That works in
+a policy too. The page shows the text, and names what is still to come
+inside it.
 
-This is deliberately different from `$secret`. A `$computed` value is
-an ordinary attribute of a resource that this same proposal creates, and
-its value ends up in the ledger. `$secret` is the name of a
-[declared secret](/concepts/secrets). Its value is read when the change is
-applied, goes to the provider, and is not written down anywhere.
+## Secrets are different
 
-A `$ref` to a sensitive attribute is refused for that reason. Set both
-attributes from the same declared secret instead.
+A referenced value is ordinary. It ends up in the ledger for everybody to
+read. So a reference to a password that the cloud has made is refused.
+[What to do instead](/concepts/secrets#a-generated-secret-cant-go-to-another-resource).
 
-## Why it matters
+## See also
 
-The approved proposal is still completely honest about what it contains,
-a template, clearly marked, resolved by a real dependency edge that
-guarantees the real value exists before anything ever tries to read it.
-Nothing here is guessed, and nothing is silently concretized before
-it's actually true.
+- [Propose a change](/cli-reference/mcp#propose-a-change)
+- [The Executor](/concepts/executor)

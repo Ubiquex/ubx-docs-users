@@ -1,6 +1,6 @@
 ---
 title: "Azure"
-description: "Settings and login of ubiquex/azure."
+description: "Settings, login and the most used types of ubiquex/azure."
 order: 3
 ---
 
@@ -46,9 +46,28 @@ no login for Azure: there is nothing in the variables, this machine has no ident
 `az` can have logins for several tenants. If the stack names one,
 ubx asks for that one.
 
-## Names of types
+## Find a type
 
-A type is named after the service and the thing: `azure_storage_account`,
-`azure_network_virtual_network`, `azure_container_registry`. These are not
-the `azurerm_` names of Terraform's provider, and the attributes are those
-of Azure's own API, such as `resourceGroupName`. An assistant finds them with the `schema` tool.
+Ask your assistant in your own words, such as "we need an AKS cluster". It looks that up with
+its `schema` tool. These are the types that people use most:
+
+| You want | Type |
+|---|---|
+| A resource group | `azure_resource_group` |
+| Blob storage | `azure_storage_account` |
+| A virtual machine | `azure_compute_virtual_machine` |
+| A virtual network | `azure_network_virtual_network` |
+| A network security group | `azure_network_security_group` |
+| A web app or a function app | `azure_web_site` |
+| A Postgres server | `azure_db_for_postgresql_flexible_server` |
+| An AKS cluster | `azure_container_service_managed_cluster` |
+| A key vault | `azure_key_vault` |
+| Access for a person or a program | `azure_authorization_role_assignment` |
+
+### Names of types
+
+A type is named after the service and the thing. These are not the
+`azurerm_` names of Terraform's provider, and the attributes are those of
+Azure's own API, such as `resourceGroupName`. An assistant finds them.
+
+[Known limits](/concepts/known-limits) says what ubx can't do yet.

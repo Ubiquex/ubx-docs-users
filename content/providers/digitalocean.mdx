@@ -1,6 +1,6 @@
 ---
 title: "DigitalOcean"
-description: "Settings and login of ubiquex/digitalocean."
+description: "Settings, login and the most used types of ubiquex/digitalocean."
 order: 9
 ---
 
@@ -44,8 +44,23 @@ no login for DigitalOcean: DIGITALOCEAN_TOKEN and DIGITALOCEAN_ACCESS_TOKEN aren
   DIGITALOCEAN_TOKEN. The control panel of DigitalOcean makes one under API
 ```
 
-## Names of types
+## Find a type
 
-A type is named after the thing: `digitalocean_droplet`,
-`digitalocean_database_cluster`. An assistant finds the others with the
-`schema` tool.
+Ask your assistant in your own words, such as "we need a managed Postgres". It looks that up with
+its `schema` tool. These are the types that people use most:
+
+| You want | Type |
+|---|---|
+| A virtual machine | `digitalocean_droplet` |
+| A managed database | `digitalocean_database_cluster` |
+| A Kubernetes cluster | `digitalocean_kubernetes_cluster` |
+| An app on App Platform | `digitalocean_app` |
+| A load balancer | `digitalocean_load_balancer` |
+| A DNS record | `digitalocean_domain_record` |
+| A firewall | `digitalocean_firewall` |
+| An extra disk | `digitalocean_volume` |
+
+A type is named after the thing. An assistant finds the others, and the
+attributes of each.
+
+[Known limits](/concepts/known-limits) says what ubx can't do yet.

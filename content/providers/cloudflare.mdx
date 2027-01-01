@@ -1,6 +1,6 @@
 ---
 title: "Cloudflare"
-description: "Settings and login of ubiquex/cloudflare."
+description: "Settings, login and the most used types of ubiquex/cloudflare."
 order: 7
 ---
 
@@ -33,8 +33,23 @@ no login for Cloudflare: CLOUDFLARE_API_TOKEN isn't set. Set CLOUDFLARE_API_TOKE
 
 The older global API key with an email address doesn't work.
 
-## Names of types
+## Find a type
 
-A type is named after the thing: `cloudflare_zone`,
-`cloudflare_dns_record`. An assistant finds the others with the `schema`
-tool.
+Ask your assistant in your own words, such as "we need a DNS record for the shop". It looks that up with
+its `schema` tool. These are the types that people use most:
+
+| You want | Type |
+|---|---|
+| A domain | `cloudflare_zone` |
+| A DNS record | `cloudflare_dns_record` |
+| A Worker | `cloudflare_worker` |
+| A static website | `cloudflare_pages_project` |
+| Object storage (R2) | `cloudflare_r2_bucket` |
+| A tunnel to a server of yours | `cloudflare_tunnel` |
+| A login in front of an internal app | `cloudflare_access_app` |
+| Firewall, redirect and cache rules | `cloudflare_zone_ruleset` |
+
+A type is named after the thing. An assistant finds the others, and the
+attributes of each.
+
+[Known limits](/concepts/known-limits) says what ubx can't do yet.

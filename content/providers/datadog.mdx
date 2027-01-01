@@ -1,6 +1,6 @@
 ---
 title: "Datadog"
-description: "Settings and login of ubiquex/datadog."
+description: "Settings, login and the most used types of ubiquex/datadog."
 order: 8
 ---
 
@@ -28,7 +28,7 @@ Look at the address of your Datadog pages. What it ends with is your site:
 - `us2.ddog-gov.com`
 
 Any other name is refused before your keys are sent anywhere. ubx notices a
-typing mistake at the first plan or scan, and not yet when you approve the
+typing mistake at the first scan or apply, and not yet when you approve the
 settings.
 
 `site` can't change while the stack has resources of Datadog.
@@ -48,7 +48,23 @@ no login for Datadog: DD_API_KEY and DATADOG_API_KEY aren't set. Set DD_API_KEY 
   DD_APP_KEY. Datadog makes both under Organization Settings
 ```
 
-## Names of types
+## Find a type
 
-A type is named after the thing: `datadog_monitor`, `datadog_dashboard`. An
-assistant finds the others with the `schema` tool.
+Ask your assistant in your own words, such as "tell us when the CPU is high". It looks that up with
+its `schema` tool. These are the types that people use most:
+
+| You want | Type |
+|---|---|
+| An alert | `datadog_monitor` |
+| A dashboard | `datadog_dashboard` |
+| An SLO | `datadog_service_level_objective` |
+| A time without alerts | `datadog_downtime` |
+| A log index | `datadog_logs_index` |
+| A pipeline that parses logs | `datadog_logs_pipeline` |
+| An on-call rotation | `datadog_on_call_schedule` |
+| The integration with an AWS account | `datadog_integration_aws_account` |
+
+A type is named after the thing. An assistant finds the others, and the
+attributes of each.
+
+[Known limits](/concepts/known-limits) says what ubx can't do yet.

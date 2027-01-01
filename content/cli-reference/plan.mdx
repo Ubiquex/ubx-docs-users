@@ -73,6 +73,8 @@ To change a resource that exists, write `"op": "modify"` and its whole
 An intent file refers to another resource with `$ref`, and to one of
 another stack with `$cross`. They go where the value would be, and are
 written [as an assistant writes them](/cli-reference/mcp#propose-a-change).
+If the value is only a part of a text, such as an ID at the end of an ARN,
+use [`$join`](/cli-reference/mcp#put-a-reference-into-a-text).
 
 An assistant finds out what you can refer to with `stacks` and `schema`.
 No command lists it. Without an assistant, the attributes of each type are

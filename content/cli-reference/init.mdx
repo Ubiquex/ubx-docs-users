@@ -103,7 +103,7 @@ Nothing is approved yet: this is not a terminal, so nobody was asked. To approve
 </ResponseField>
 
 <ResponseField name="--reset-ledger">
-  Do nothing but repair a broken ledger. See [below](#repair-a-broken-ledger).
+  Begin the ledger of this directory again, without what it had. See [below](#begin-a-ledger-again).
 </ResponseField>
 
 <ResponseField name="--force">
@@ -121,7 +121,7 @@ init: nothing was planned: --set regoin: none of the providers has a setting reg
 ```
 
 Not every wrong value is found here. A region that doesn't exist is found
-at [the first plan or scan](/concepts/stack-settings#what-is-checked-and-when).
+[later](/concepts/stack-settings#what-is-checked-and-when).
 
 `--set` can't take a password, and no list or block. For those, begin the
 stack with an assistant.
@@ -129,18 +129,28 @@ stack with an assistant.
 `ubx init` only begins a stack. To change the settings of one that exists,
 [ask an assistant](/concepts/stack-settings#change-the-settings).
 
-### Repair a broken ledger
+### Begin a ledger again
 
-A ledger in a directory has a file that says which entry is the newest. If
-that points at something that isn't there, no command works. This clears
-it, and the saved plans that are out of date:
+This is the last resort, if a ledger is broken and there is no copy of it
+anywhere:
 
 ```bash
 ubx init --reset-ledger
 ```
 
-The entries of the ledger and the salt stay. If the ledger looks healthy,
-ubx refuses, unless you add `--force`.
+```text
+what the ledger had is in ledger-before-20270101T210801.073Z now
+ledger head cleared, 1 stale plan draft(s) removed at . -- salt preserved untouched
+```
+
+**It repairs nothing.** The directory is that of a new stack afterwards, and
+ubx knows none of your resources any more. They stay in the cloud, and you
+have to [take them over](/cli-reference/scan#take-over-a-resource) again.
+The old entries are in the directory that the message names.
+
+ubx refuses if the ledger is healthy, and also if
+[only its pointer is missing](/concepts/ledger#if-ubxledgerlock-is-missing),
+because that can be put back. `--force` does it all the same.
 
 ## See also
 

@@ -1,6 +1,6 @@
 ---
 title: "GitHub"
-description: "Settings and login of ubiquex/github."
+description: "Settings, login and the most used types of ubiquex/github."
 order: 6
 ---
 
@@ -54,7 +54,24 @@ no login for GitHub: GH_TOKEN and GITHUB_TOKEN aren't set, and there is no progr
 The token needs the rights for what you change. A missing one shows as a
 refusal by GitHub when the change is applied.
 
-## Names of types
+## Find a type
 
-A type is named after the thing: `github_repository` is a repository. An
-assistant finds the others with the `schema` tool.
+Ask your assistant in your own words, such as "protect the main branch". It looks that up with
+its `schema` tool. These are the types that people use most:
+
+| You want | Type |
+|---|---|
+| A repository | `github_repository` |
+| Protection for a branch | `github_repository_ruleset` |
+| A team | `github_team` |
+| Access of a team to a repository | `github_team_repository` |
+| A member of the organization | `github_organization_membership` |
+| A secret for workflows | `github_actions_secret` |
+| A variable for workflows | `github_actions_variable` |
+| An environment, such as staging | `github_environment` |
+| A webhook | `github_repository_webhook` |
+
+A type is named after the thing. An assistant finds the others, and the
+attributes of each.
+
+[Known limits](/concepts/known-limits) says what ubx can't do yet.

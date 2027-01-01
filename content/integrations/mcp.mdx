@@ -223,7 +223,8 @@ ubx uses the AWS login of the shell that you start `claude` in.
 
 Put the directory into Git, so that the ledger has a history and your team
 can read it. ubx wrote a `.gitignore` that leaves out what belongs to your
-machine only.
+machine only. Commit everything else, also
+[`.ubx/ledger.lock`](/concepts/ledger#keep-the-whole-ledger-with-its-pointer).
 
 ## Other clients
 
@@ -239,5 +240,6 @@ If ubx should run on another machine than your assistant, see
 ## See also
 
 - [Settings of a stack](/concepts/stack-settings), and how to change them
+- [Known limits](/concepts/known-limits), what ubx can't do yet
 - [MCP Server](/concepts/mcp-server), what the assistant can and can't do
 - [`ubx mcp`](/cli-reference/mcp), every tool, with sample answers

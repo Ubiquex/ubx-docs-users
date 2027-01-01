@@ -28,6 +28,26 @@ same type can't be in one stack, such as `ubiquex/aws` and `hashicorp/aws`.
 Resources of one provider can [use values](/cli-reference/plan#use-a-value-of-another-resource)
 of another's. ubx applies them in the order that this needs.
 
+## If one can't be loaded
+
+A download can fail, or a version may not exist for your computer. The
+other providers go on working. You can plan, scan and apply everything that
+doesn't need the broken one, and the assistant is told which one it is and
+why.
+
+A change that does need it is refused:
+
+```text
+plan: resolve: a provider of the stack could not be loaded: no provider that was loaded has the
+  type "random_pet", and one that was not may have it. Not loaded: hashicorp/random: … provider
+  release not found for this platform: registry.opentofu.org, where ubx downloads from, has no
+  hashicorp/random 3.7.2 for linux/amd64
+```
+
+No other provider steps in for it. To get rid of it, ask your assistant to
+[give it another version or take it out](/concepts/stack-settings#change-the-settings).
+That works while it is broken.
+
 ## What you can't do
 
 A stack has each provider once. For two AWS accounts, make two stacks. For
